@@ -1,19 +1,23 @@
+import type { UnknownAction } from 'redux'
+
+interface UserInfo {
+    name: string
+    token: string
+    user_id: string
+}
+
 const userInfo = {
     name:'',
     token:'',
     user_id:''
 }
-// 参数名改为 state，避免与外部变量冲突
-const userInfoHandler = (state = userInfo, action)=>{
-    const {type, data} = action  
 
-    switch(type){
-        case 'setUserInfo':
-            // 将直接返回data改为合并到现有状态
-            return {...state, ...data};
-        default:
-            return state
+const userInfoHandler = (state: UserInfo = userInfo, action: UnknownAction): UserInfo => {
+    if (action.type === 'setUserInfo' && typeof action.data === 'object' && action.data !== null) {
+        return { ...state, ...action.data as Partial<UserInfo> }
     }
+
+    return state
 }
 
 export default userInfoHandler

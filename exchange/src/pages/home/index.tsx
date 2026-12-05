@@ -7,7 +7,7 @@ import type { FormProps } from 'antd';
 import './index.less'
 
 
-import { useSelector, useDispatch } from 'react-redux';
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
 
 
 import GoogleImg from '@/assets/img/google.png' 
@@ -26,8 +26,8 @@ const Index: React.FC = () => {
 
     const [messageApi, contextHolder] = message.useMessage();
 
-    const reduxData = useSelector(state => state)
-    const disPatch = useDispatch()
+    const reduxData = useAppSelector(state => state)
+    const disPatch = useAppDispatch()
 
 
     const navigate = useNavigate();

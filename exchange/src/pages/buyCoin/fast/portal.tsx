@@ -12,7 +12,7 @@ import USDImg from '@/assets/img/USD.png'
 
 import { Decimal } from 'decimal.js';
 import { useNavigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks'
 import { createBuyApi, marketRatesApi } from '@/api'
 import { message } from 'antd'
 
@@ -21,8 +21,8 @@ const Index: React.FC = () => {
     const isSubAppFlag = window.__POWERED_BY_WUJIE__
     const navigate = useNavigate()
 
-    const reduxData = useSelector(state => state)
-    const disPatch = useDispatch()
+    const reduxData = useAppSelector(state => state)
+    const disPatch = useAppDispatch()
 
     const [messageApi, contextHolder] = message.useMessage();
 

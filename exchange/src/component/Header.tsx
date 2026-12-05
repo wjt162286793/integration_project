@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import './header.less'
 import { Button, message } from 'antd'
 import { useLocation } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
+import { useAppDispatch, useAppSelector } from '../store/hooks'
 import type { UiSubAppNavigationItem } from '../../../shared/ui-runtime'
 
 const menuList: UiSubAppNavigationItem[] = [
@@ -20,10 +20,10 @@ const Index: React.FC<{
 }> = ({ jumpRoute, showModal }) => {
     const isSubAppFlag = window.__POWERED_BY_WUJIE__
 
-    const userToken = useSelector(state => state.userInfoHandler.token)
+    const userToken = useAppSelector(state => state.userInfoHandler.token)
 
     const location = useLocation()
-    const disPatch = useDispatch()
+    const disPatch = useAppDispatch()
 
     const [messageApi, contextHolder] = message.useMessage();
     const [activeKey, setActiveKey] = useState('')

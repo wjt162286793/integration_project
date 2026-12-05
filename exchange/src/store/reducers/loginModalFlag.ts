@@ -1,15 +1,12 @@
-const loginModalFlag = false
-// 参数名改为 state，避免与外部变量冲突
-const loginModalFlagHandler = (state = loginModalFlag, action: { type: string, data: boolean }) => {
-    const {type, data} = action  
+import type { UnknownAction } from 'redux'
 
-    switch(type){
-        case 'setLoginModalFlag':
-            // 将直接返回data改为合并到现有状态
-            return data
-        default:
-            return state
+const loginModalFlag = false
+const loginModalFlagHandler = (state: boolean = loginModalFlag, action: UnknownAction): boolean => {
+    if (action.type === 'setLoginModalFlag' && typeof action.data === 'boolean') {
+        return action.data
     }
+
+    return state
 }
 
 export default loginModalFlagHandler
