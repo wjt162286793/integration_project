@@ -30,6 +30,11 @@ export default defineConfig(({ mode }) => {
             'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS'
           }
         },
+        '/bigdata-sub-api/fileMode': {
+          target: 'http://localhost:8051',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/bigdata-sub-api/, '')
+        },
         '/bigdata-sub-api': {
           target: 'http://localhost:8051',
           changeOrigin: true,
