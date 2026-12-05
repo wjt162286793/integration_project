@@ -1,3 +1,6 @@
+import { clearAuthToken, getAuthToken, setAuthToken } from './auth-runtime'
+import type { AuthBridge } from './auth-runtime'
+
 export type UiLocale = 'zh-CN' | 'en-US'
 export type UiTheme = 'ocean' | 'jade' | 'violet'
 
@@ -15,7 +18,7 @@ export interface UiSubAppNavigationItem {
 export type UiSubAppNavigator = (item: UiSubAppNavigationItem) => void
 
 type UiListener = (preferences: UiPreferences) => void
-type UiBridge = {
+type UiBridge = AuthBridge & {
   getUiPreferences?: () => UiPreferences
   subscribeUiPreferences?: (listener: UiListener) => () => void
   registerSubAppNavigation?: (
@@ -674,6 +677,9 @@ export const createUiBridgeProps = <T extends Record<string, unknown>>(props: T)
   ...props,
   getUiPreferences,
   subscribeUiPreferences,
+  getAuthToken,
+  setAuthToken,
+  clearAuthToken,
 })
 
 export const initializeUiRuntime = (): void => {

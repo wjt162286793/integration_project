@@ -2,6 +2,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { reqUserInfoApi } from '@/api'
 import { userStore } from '@/store'
+import { clearAuthToken, getAuthToken } from '../../../shared/auth-runtime'
 
 const routes = [
   {
@@ -76,12 +77,12 @@ const loadUserInfo = async (): Promise<boolean> => {
 }
 
 router.beforeEach(async (to) => {
-  const token = localStorage.getItem('intergration_token')
+  const token = getAuthToken()
 
   if (to.name === 'login') {
     if (!token) return true
     if (userInfoLoaded || await loadUserInfo()) return { name: 'console' }
-    localStorage.removeItem('intergration_token')
+    clearAuthToken()
     return true
   }
 
@@ -90,7 +91,7 @@ router.beforeEach(async (to) => {
 
   if (await loadUserInfo()) return true
 
-  localStorage.removeItem('intergration_token')
+  clearAuthToken()
   return { name: 'login' }
 })
 

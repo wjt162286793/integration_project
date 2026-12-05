@@ -1,7 +1,11 @@
-import {createContext} from 'react'
+import { createContext } from 'react'
 
-export const GlobalContext = createContext()
-
-export const globalData = {
-    isSubAppFlag: window.__POWERED_BY_WUJIE__
+export interface GlobalContextValue {
+    isSubAppFlag: boolean
 }
+
+export const globalData: GlobalContextValue = {
+    isSubAppFlag: Boolean(window.__POWERED_BY_WUJIE__)
+}
+
+export const GlobalContext = createContext<GlobalContextValue>(globalData)

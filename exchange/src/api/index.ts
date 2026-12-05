@@ -1,8 +1,9 @@
 import request from '@/utils/request'
 
 
-const login = '/exchange/login'
-const getInfo = '/exchange/userInfo'
+const login = '/auth/login'
+const register = '/auth/register'
+const getInfo = '/auth/userInfo'
 const createBuy = '/exchange/pay/createBuy'
 const buyInfo = '/exchange/pay/buyInfo'
 const order = '/exchange/pay/order'
@@ -24,11 +25,19 @@ export const loginApi = (data: any) => {
     return request({
         url: login,
         method: 'post',
+        data: { ...data, appName: 'exchange' }
+    })
+}
+
+export const registerApi = (data: { account: string; password: string; displayName?: string }) => {
+    return request({
+        url: register,
+        method: 'post',
         data
     })
 }
 
-export const getInfoApi = (params: any) => {
+export const getInfoApi = (params?: any) => {
     return request({
         url: getInfo,
         method: 'get',

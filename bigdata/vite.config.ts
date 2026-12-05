@@ -17,6 +17,10 @@ export default defineConfig(({ mode }) => {
     server:{// 开发环境服务器配置
       port: 9003,
       proxy:{
+        '/fileMode':{
+          target: 'http://127.0.0.1:8051',
+          changeOrigin: true
+        },
         '/bigdataApi':{
           target: env.VITE_API_URL,
           changeOrigin: true,

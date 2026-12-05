@@ -91,9 +91,9 @@
     <section class="login-panel">
       <div class="login-content">
         <div class="login-heading">
-          <p class="login-eyebrow">WELCOME BACK</p>
-          <h2>欢迎回来</h2>
-          <p>登录集成平台，继续你的工作。</p>
+          <p class="login-eyebrow">{{ isRegister ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK' }}</p>
+          <h2>{{ isRegister ? '创建账户' : '欢迎回来' }}</h2>
+          <p>{{ isRegister ? '注册一次，即可访问已开放的业务应用。' : '登录集成平台，继续你的工作。' }}</p>
         </div>
 
         <el-form
@@ -103,6 +103,16 @@
           class="login-form"
           @submit.prevent="handleLogin"
         >
+          <el-form-item v-if="isRegister" prop="displayName">
+            <label class="field-label" for="register-display-name">姓名</label>
+            <el-input
+              id="register-display-name"
+              v-model="loginForm.displayName"
+              placeholder="请输入显示名称"
+              autocomplete="name"
+              size="large"
+            />
+          </el-form-item>
           <el-form-item prop="username">
             <label class="field-label" for="login-account">账号</label>
             <el-input
@@ -119,8 +129,20 @@
               id="login-password"
               v-model="loginForm.password"
               type="password"
-              placeholder="请输入密码"
-              autocomplete="current-password"
+              :placeholder="isRegister ? '至少 8 位密码' : '请输入密码'"
+              :autocomplete="isRegister ? 'new-password' : 'current-password'"
+              show-password
+              size="large"
+            />
+          </el-form-item>
+          <el-form-item v-if="isRegister" prop="confirmPassword">
+            <label class="field-label" for="confirm-password">确认密码</label>
+            <el-input
+              id="confirm-password"
+              v-model="loginForm.confirmPassword"
+              type="password"
+              placeholder="请再次输入密码"
+              autocomplete="new-password"
               show-password
               size="large"
             />
@@ -131,10 +153,13 @@
             native-type="submit"
             :loading="loading"
           >
-            {{ loading ? '正在登录' : '登录' }}
+            {{ loading ? (isRegister ? '正在创建账户' : '正在登录') : (isRegister ? '注册并登录' : '登录') }}
           </el-button>
         </el-form>
 
+        <el-button class="auth-switch" link @click="toggleMode">
+          {{ isRegister ? '已有账号？返回登录' : '还没有账号？立即注册' }}
+        </el-button>
         <p class="login-help">如无法登录，请联系系统管理员</p>
       </div>
       <div class="login-copyright">© 2026 集成平台 · INTEGRATION WORKSPACE</div>
@@ -143,17 +168,19 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { loginApi } from '@/api'
+import { loginApi, registerApi } from '@/api'
 import { userStore } from '@/store'
 import { getUiPreferences, setUiPreferences, themes } from '@/ui-preferences'
 import type { UiLocale, UiTheme } from '@/ui-preferences'
+import { setAuthToken } from '../../../shared/auth-runtime'
 
 const router = useRouter()
 const loginFormRef = ref<FormInstance>()
 const loading = ref(false)
+const isRegister = ref(false)
 const uiPreferences = ref(getUiPreferences())
 const themeOptions = (Object.entries(themes) as [UiTheme, { label: string; color: string }][]).map(
   ([key, value]) => ({ key, ...value })
@@ -173,11 +200,41 @@ const toggleLocale = () => {
 const loginForm = reactive({
   username: '',
   password: '',
+  confirmPassword: '',
+  displayName: '',
 })
 
-const loginRules: FormRules = {
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+const loginRules = computed<FormRules>(() => ({
+  username: [
+    { required: true, message: '请输入账号', trigger: 'blur' },
+    { min: 3, max: 64, message: '账号长度为 3 至 64 位', trigger: 'blur' },
+    { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/, message: '账号仅支持字母、数字、点、横线和下划线', trigger: 'blur' },
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    ...(isRegister.value ? [{ min: 8, max: 128, message: '密码长度为 8 至 128 位', trigger: 'blur' }] : []),
+  ],
+  displayName: isRegister.value
+    ? [
+        { required: true, message: '请输入显示名称', trigger: 'blur' },
+        { max: 64, message: '显示名称不能超过 64 个字符', trigger: 'blur' },
+      ]
+    : [],
+  confirmPassword: isRegister.value
+    ? [{
+        validator: (_rule, value, callback) => {
+          if (!value) callback(new Error('请再次输入密码'))
+          else if (value !== loginForm.password) callback(new Error('两次输入的密码不一致'))
+          else callback()
+        },
+        trigger: 'blur',
+      }]
+    : [],
+}))
+
+const toggleMode = () => {
+  isRegister.value = !isRegister.value
+  loginFormRef.value?.clearValidate()
 }
 
 const handleLogin = async () => {
@@ -189,13 +246,16 @@ const handleLogin = async () => {
     const valid = await loginFormRef.value.validate().catch(() => false)
     if (!valid) return
 
-    const response = await loginApi({
-      account: loginForm.username,
-      password: loginForm.password,
-    })
+    const response = isRegister.value
+      ? await registerApi({
+          account: loginForm.username,
+          password: loginForm.password,
+          displayName: loginForm.displayName,
+        })
+      : await loginApi({ account: loginForm.username, password: loginForm.password })
 
     if (response.code !== 200) {
-      ElMessage.error(response.code === 7003 ? '账号或密码错误' : response.msg || '登录失败，请重试')
+      ElMessage.error(response.msg || (response.code === 7003 ? '账号或密码错误' : '认证失败，请重试'))
       return
     }
 
@@ -205,7 +265,8 @@ const handleLogin = async () => {
     }
 
     userStore().setUser(response.data)
-    localStorage.setItem('intergration_token', response.data.token)
+    setAuthToken(response.data.token)
+    ElMessage.success(isRegister.value ? '注册成功，已为你登录' : '登录成功')
     await router.push('/portal')
   } catch {
     ElMessage.error('登录暂时不可用，请检查网络后重试')
@@ -633,10 +694,16 @@ const handleLogin = async () => {
 }
 
 .login-help {
-  margin-top: 22px;
+  margin-top: 12px;
   color: #9aa4b3;
   font-size: 12px;
   text-align: center;
+}
+
+.auth-switch {
+  display: flex;
+  margin: 18px auto 0;
+  font-weight: 600;
 }
 
 .login-copyright {

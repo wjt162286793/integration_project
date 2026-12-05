@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearAuthToken, getAuthToken } from '../../../shared/auth-runtime'
 const api_url = '/bigdataApi'
 
 // 判断当前环境
@@ -36,17 +37,17 @@ const request = axios.create({
 })
 
 request.interceptors.request.use((config)=>{
-    const token = localStorage.getItem('intergration_token')
+    const publicAuthRequest = /\/auth\/(login|register)$/.test(config.url ?? '')
+    const token = publicAuthRequest ? null : getAuthToken()
     if (token) {
-        config.headers.authorization = token
+        config.headers.authorization = `Bearer ${token}`
     }
-    console.log(config,'请求---')
     return config
 })
 
-request.interceptors.response.use((config)=>{
-    console.log(config,'响应---')
-    return config.data
+request.interceptors.response.use((response)=>{
+    if (response.data?.code === 7001 || response.data?.code === 7002) clearAuthToken()
+    return response.data
 })
 
 export default request

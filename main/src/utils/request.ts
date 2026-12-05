@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus';
 import router from '@/router';
+import { getAuthToken, clearAuthToken } from '../../../shared/auth-runtime'
 
 const request = axios.create({
     // baseURL:'/api',
@@ -8,16 +9,14 @@ const request = axios.create({
 })
 
 request.interceptors.request.use((config)=>{
-    // 检查请求路径是否包含login，如果不包含则添加token
-    if (!config.url?.includes('login')) {
-        const token = localStorage.getItem('intergration_token');
+    const publicAuthRequest = /\/auth\/(login|register)$/.test(config.url ?? '')
+    if (!publicAuthRequest) {
+        const token = getAuthToken();
         if (token) {
-            config.headers.authorization = token;
+            config.headers.authorization = `Bearer ${token}`;
         } else {
-            // 显示未登录警告并跳转到登录页
             ElMessage.warning('未登录，请先登录');
             router.push('/login');
-            // 阻止请求继续执行
             return Promise.reject(new Error('未登录'));
         }
     }
@@ -29,12 +28,12 @@ request.interceptors.response.use((config)=>{
     return config.data
    }else if(config.data.code === 7001){
     ElMessage.warning('未登录，请先登录');
-    localStorage.removeItem('intergration_token')
+    clearAuthToken()
     router.push('/login');
     return Promise.reject(new Error('未登录'));
    }else if(config.data.code === 7002){
     ElMessage.warning('token过期');
-    localStorage.removeItem('intergration_token')
+    clearAuthToken()
     router.push('/login');
     return Promise.reject(new Error('未登录'));
    }else{

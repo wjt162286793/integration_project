@@ -17,53 +17,78 @@
     }
 }
 
-#drag-drop-area {
+.drag-drop-area {
     width: 100%;
+    min-height: 240px;
     padding: 10px;
-    border: 1px solid #e5eaf0;
+    border: 1px dashed #b7c4d3;
     border-radius: 12px;
-    background: #fff;
+    background: #f8fafc;
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
 
-    .uppy-DragDrop-container {
-        min-height: 220px;
-        border: 1px dashed #b7c4d3;
-        border-radius: 9px;
-        background: #f8fafc;
-        transition: border-color 0.18s ease, background-color 0.18s ease;
-    }
-
-    .uppy-DragDrop-container:hover,
-    .uppy-DragDrop--isDraggingOver {
+    &:hover {
         border-color: #0f9d8a;
         background: #f0faf8;
     }
 
-    .uppy-DragDrop-inner {
-        padding: 28px 20px;
+    .drag-drop-icon {
+        font-size: 48px;
+        color: #0f9d8a;
+        margin-bottom: 12px;
     }
 
-    .uppy-DragDrop-arrow {
-        fill: #0f9d8a;
-    }
-
-    .uppy-DragDrop-label {
+    .drag-drop-text {
         color: #263449;
         font-size: 15px;
         font-weight: 600;
+
+        .browse-link {
+            color: #087f70;
+            font-weight: 600;
+        }
     }
 
-    .uppy-DragDrop-browse {
-        color: #087f70;
-        font-weight: 600;
-    }
-
-    .uppy-DragDrop-note {
+    .drag-drop-note {
         max-width: 900px;
         margin: 8px auto 0;
         color: #718096;
         font-size: 12px;
         line-height: 1.6;
+        text-align: center;
+    }
+}
+
+.upload-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 4px;
+
+    .progress-bar {
+        flex: 1;
+        height: 8px;
+        background: #edf0f4;
+        border-radius: 4px;
+        overflow: hidden;
+
+        .progress-fill {
+            height: 100%;
+            background: #0f9d8a;
+            border-radius: 4px;
+            transition: width 0.2s ease;
+        }
+    }
+
+    .progress-text {
+        color: #718096;
+        font-size: 12px;
+        white-space: nowrap;
     }
 }
 
