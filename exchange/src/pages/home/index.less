@@ -80,3 +80,112 @@
         left: 150px;
     }
 }
+
+.exchange-auth-modal {
+    max-width: calc(100vw - 32px);
+
+    .ant-modal-content {
+        overflow: hidden;
+        padding: 30px 34px 24px;
+        border: 1px solid #e8edf5;
+        border-radius: 18px;
+        box-shadow: 0 24px 80px rgba(14, 27, 48, 0.22);
+    }
+
+    .ant-modal-header {
+        margin-bottom: 24px;
+        padding: 0;
+        background: transparent;
+    }
+
+    .ant-modal-title {
+        font-weight: 400;
+    }
+
+    .exchange-auth-heading {
+        padding-right: 24px;
+
+        span {
+            color: #71809a;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+        }
+
+        h2 {
+            margin: 9px 0 0;
+            color: #1d2940;
+            font-size: 24px;
+            font-weight: 650;
+            line-height: 1.35;
+        }
+
+        p {
+            margin: 7px 0 0;
+            color: #7c879a;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 1.6;
+        }
+    }
+
+    .exchange-auth-form {
+        .ant-form-item {
+            margin-bottom: 17px;
+        }
+
+        .ant-form-item-label {
+            padding-bottom: 6px;
+
+            > label {
+                color: #344158;
+                font-size: 13px;
+                font-weight: 600;
+            }
+        }
+
+        .ant-input-affix-wrapper,
+        .ant-input {
+            border-radius: 9px;
+        }
+
+        .exchange-auth-submit {
+            margin: 25px 0 0;
+
+            .ant-btn {
+                height: 46px;
+                border-radius: 9px;
+                font-size: 14px;
+                font-weight: 650;
+            }
+        }
+    }
+
+    .exchange-auth-switch {
+        display: flex;
+        margin: 13px auto 0;
+        font-weight: 600;
+    }
+
+    .auth-security-note {
+        margin: 15px 0 0;
+        color: #9aa4b3;
+        font-size: 11px;
+        line-height: 1.6;
+        text-align: center;
+    }
+}
+
+@media (max-width: 520px) {
+    .exchange-auth-modal {
+        max-width: calc(100vw - 24px);
+
+        .ant-modal-content {
+            padding: 26px 22px 21px;
+        }
+
+        .exchange-auth-heading h2 {
+            font-size: 21px;
+        }
+    }
+}

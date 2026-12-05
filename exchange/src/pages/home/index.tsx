@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import Header from '@/component/Header'
-import { Modal, Button, Checkbox, Form, Input , message} from 'antd'
-import { useNavigate, useLocation, Outlet } from 'react-router-dom'; // ✅ 正确导入
-import { useRouteName } from '@/hooks/useRouteName';
+import { Modal, Button, Form, Input , message} from 'antd'
+import { useNavigate, Outlet } from 'react-router-dom'
 import type { FormProps } from 'antd';
 import './index.less'
 
@@ -10,17 +9,14 @@ import './index.less'
 import { useSelector, useDispatch } from 'react-redux';
 
 
-import GoogleImg from '@/assets/img/google.png' 
-import AppleImg from '@/assets/img/apple.png' 
-import TelegramImg from '@/assets/img/telegram.png' 
-import WalletImg from '@/assets/img/wallet.png' 
-
-import {loginApi,getInfoApi} from '@/api'
+import { getInfoApi, loginApi, registerApi } from '@/api'
+import { getAuthToken, setAuthToken } from '../../../../shared/auth-runtime'
 
 type FieldType = {
     account?: string;
     password?: string;
-    remember?: string;
+    displayName?: string;
+    confirmPassword?: string;
 };
 const Index: React.FC = () => {
 
@@ -31,9 +27,9 @@ const Index: React.FC = () => {
 
 
     const navigate = useNavigate();
-    const location = useLocation()
-
     const [loadChild, setLoadChild] = useState(false)
+    const [isRegister, setIsRegister] = useState(false)
+    const [authLoading, setAuthLoading] = useState(false)
 
 
 
@@ -48,15 +44,13 @@ const Index: React.FC = () => {
         setLoadChild(true)
 
       
-      let token = isSubAppFlag ? localStorage.getItem('intergration_token') : localStorage.getItem('rx-token')
+      const token = getAuthToken()
       if(token){
-        getInfoApi().then(res=>{
-          disPatch({
-            type: 'setUserInfo',
-            data: res.data
-          })
-        })
-      }else{
+        getInfoApi().then((res: any)=>{
+          if (res?.code === 200 && res.data?.appRuleList?.includes('exchange')) {
+            disPatch({ type: 'setUserInfo', data: res.data })
+          }
+        }).catch(() => undefined)
       }
 
     }, [])
@@ -81,34 +75,38 @@ const Index: React.FC = () => {
     };
 
 
-    const onFinish: FormProps<FieldType>['onFinish'] = (values) => {
-        loginApi({
-            account:values.account,
-            password:values.password
-        }).then(res=>{
-  
-            messageApi.success('登录成功');
- 
-        disPatch({type:'setUserInfo',data:res.data})
-        
-        handleCancel()
-        })
-    };
-
-    const onFinishFailed: FormProps<FieldType>['onFinishFailed'] = (errorInfo) => {
-    };
-
-    useEffect(() => {
-        if(reduxData?.userInfoHandler.token){
-            if(isSubAppFlag){
-                localStorage.setItem('intergration_token',reduxData?.userInfoHandler.token)
-            }else{
-                localStorage.setItem('rx-token',reduxData?.userInfoHandler.token)
+const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
+        setAuthLoading(true)
+        try {
+            const response: any = isRegister
+                ? await registerApi({
+                    account: values.account || '',
+                    password: values.password || '',
+                    displayName: values.displayName,
+                  })
+                : await loginApi({
+                    account: values.account || '',
+                    password: values.password || '',
+                  })
+            if (response?.code !== 200 || !response.data?.token) {
+                messageApi.error(response?.msg || '认证失败，请检查账号信息')
+                return
             }
+            if (!response.data.appRuleList?.includes('exchange')) {
+                messageApi.error('当前账号没有交易所访问权限')
+                return
+            }
+            setAuthToken(response.data.token)
+            disPatch({ type: 'setUserInfo', data: response.data })
+            messageApi.success(isRegister ? '注册成功，已为你登录' : '登录成功')
+            handleCancel()
+        } catch {
+            messageApi.error('认证服务暂不可用，请稍后重试')
+        } finally {
+            setAuthLoading(false)
         }
-    }, [reduxData])
+    };
 
-    
     return (
         <div className={isSubAppFlag ? 'exchangeHome exchangeHome-subApp' : 'exchangeHome'}>
             {contextHolder}
@@ -120,80 +118,98 @@ const Index: React.FC = () => {
 
             }
             <Modal
-                title="登录"
+                title={
+                    <div className="exchange-auth-heading">
+                        <span>EXCHANGE WORKSPACE</span>
+                        <h2>{isRegister ? '创建交易所账号' : '欢迎登录交易所'}</h2>
+                        <p>{isRegister ? '注册后即可使用已开放的业务应用。' : '使用集成平台账号安全登录。'}</p>
+                    </div>
+                }
                 closable={{ 'aria-label': 'Custom Close Button' }}
                 open={reduxData.loginModalFlagHandler}
                 onOk={handleOk}
                 onCancel={handleCancel}
-                width='800px'
+                width={460}
                 footer={false}
-
+                className="exchange-auth-modal"
             >
                 <Form
                     name="basic"
-                    labelCol={{ span: 8 }}
-                    wrapperCol={{ span: 16 }}
-                    style={{ maxWidth: 600,marginTop:'36px' }}
-                    initialValues={{ remember: true, account: 'admin', password: 'admin' }}
+                    className="exchange-auth-form"
+                    layout="vertical"
+                    initialValues={{}}
                     onFinish={onFinish}
-                    onFinishFailed={onFinishFailed}
                     autoComplete="off"
                 >
+                    {isRegister && (
+                      <Form.Item<FieldType>
+                        label="显示名称"
+                        name="displayName"
+                        rules={[
+                          { required: true, message: '请输入显示名称' },
+                          { max: 64, message: '显示名称不能超过 64 个字符' },
+                        ]}
+                      >
+                        <Input autoComplete="name" placeholder="请输入显示名称" size="large" />
+                      </Form.Item>
+                    )}
                     <Form.Item<FieldType>
                         label="账号"
                         name="account"
-                        rules={[{ required: true, message: '请输入账号!' }]}
+                        rules={[
+                          { required: true, message: '请输入账号!' },
+                          { min: 3, max: 64, message: '账号长度为 3 至 64 位' },
+                          { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/, message: '账号仅支持字母、数字、点、横线和下划线' },
+                        ]}
                     >
-                        <Input />
+                        <Input autoComplete="username" placeholder="请输入账号" size="large" />
                     </Form.Item>
 
                     <Form.Item<FieldType>
                         label="密码"
                         name="password"
-                        rules={[{ required: true, message: '请输入密码!' }]}
+                        rules={[
+                          { required: true, message: '请输入密码!' },
+                          ...(isRegister ? [{ min: 8, max: 128, message: '密码长度为 8 至 128 位' }] : []),
+                        ]}
                     >
-                        <Input.Password />
+                        <Input.Password
+                            autoComplete={isRegister ? 'new-password' : 'current-password'}
+                            placeholder={isRegister ? '至少 8 位密码' : '请输入密码'}
+                            size="large"
+                        />
                     </Form.Item>
 
-                    <Form.Item<FieldType> name="remember" valuePropName="checked" label={null}>
-                        <Checkbox>记住我</Checkbox>
-                    </Form.Item>
+                    {isRegister && (
+                      <Form.Item<FieldType>
+                        label="确认密码"
+                        name="confirmPassword"
+                        dependencies={['password']}
+                        rules={[
+                          { required: true, message: '请再次输入密码' },
+                          ({ getFieldValue }) => ({
+                            validator(_, value) {
+                              return !value || getFieldValue('password') === value
+                                ? Promise.resolve()
+                                : Promise.reject(new Error('两次输入的密码不一致'))
+                            },
+                          }),
+                        ]}
+                      >
+                        <Input.Password autoComplete="new-password" placeholder="请再次输入密码" size="large" />
+                      </Form.Item>
+                    )}
 
-                    <Form.Item label={null}>
-                        <Button type="primary" htmlType="submit">
-                            登录
+                    <Form.Item className="exchange-auth-submit" label={null}>
+                        <Button type="primary" htmlType="submit" loading={authLoading} block>
+                            {isRegister ? '注册并登录' : '登录'}
                         </Button>
                     </Form.Item>
                 </Form>
-                <ul className='otherLogin'>
-                    <li className='liItem'>
-                       <div className='imgBox'>
-                        <img src={GoogleImg} alt="" />
-                       </div>
-                       <p>Google</p>
-                    </li>
-                    <li className='liItem'>
-                       <div className='imgBox'>
-                        <img src={AppleImg} alt="" />
-                       </div>
-                       <p>Apple</p>
-                    </li>
-                    <li className='liItem'>
-                       <div className='imgBox'>
-                        <img src={TelegramImg} alt="" />
-                       </div>
-                       <p>Telegram</p>
-                    </li>
-                    <li className='liItem'>
-                       <div className='imgBox'>
-                        <img src={WalletImg} alt="" />
-                       </div>
-                       <p>Web3钱包</p>
-                    </li>
-                    <li className='titleItem'>
-                        使用其他方式登录
-                    </li>
-                </ul>
+                <Button className="exchange-auth-switch" type="link" onClick={() => setIsRegister((value) => !value)}>
+                    {isRegister ? '已有账号？返回登录' : '还没有账号？立即注册'}
+                </Button>
+                <p className="auth-security-note">登录凭证与集成平台及其他业务系统共用。</p>
             </Modal>
 
         </div>

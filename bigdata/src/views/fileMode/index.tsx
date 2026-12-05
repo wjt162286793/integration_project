@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, message, Table, Modal } from 'antd';
 import { fileListApi, deleteFileApi } from '@/api/index';
+import { getAuthToken } from '../../../../shared/auth-runtime'
 
 import './index.less';
 
@@ -200,9 +201,9 @@ const FileUploader: React.FC = () => {
       const xhr = new XMLHttpRequest();
       xhrRef.current = xhr;
       xhr.open('POST', `${fileModeBase}/upload-chunk`);
-      const token = localStorage.getItem('intergration_token') || '';
+      const token = getAuthToken();
       if (token) {
-        xhr.setRequestHeader('authorization', token);
+        xhr.setRequestHeader('authorization', `Bearer ${token}`);
       }
 
       xhr.upload.onprogress = (e) => {
@@ -244,7 +245,7 @@ const FileUploader: React.FC = () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        authorization: localStorage.getItem('intergration_token') || '',
+        authorization: `Bearer ${getAuthToken() || ''}`,
       },
       body,
     }).then((res) => res.json());

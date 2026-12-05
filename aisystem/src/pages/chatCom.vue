@@ -64,6 +64,7 @@ import MarkdownItSup from "markdown-it-sup";
 import MarkdownItTasklists from "markdown-it-task-lists";
 import MarkdownItTOC from "markdown-it-toc-done-right";
 import "highlight.js/styles/default.css";
+import { getAuthToken } from "../../../shared/auth-runtime";
 
 interface MsgItem {
   type: "user" | "ai";
@@ -141,12 +142,17 @@ const sendMsg = () => {
   msg.value = "";
   loading.value = true;
   async function postStream() {
-    console.log(message.value, "传的是什么");
+    const token = getAuthToken()
+    if (!token) {
+      loading.value = false
+      return
+    }
     const response = await fetch(`${baseURL}/aisys`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "text/event-stream", // 明确告知我们需要SSE
+        Authorization: `Bearer ${token}`,
       },
 
       body: JSON.stringify({ message: message.value }),

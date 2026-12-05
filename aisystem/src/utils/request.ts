@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearAuthToken, getAuthToken } from '../../../shared/auth-runtime'
 
 const api_url = '/aisystemApi'
 const env_mode = import.meta.env.MODE
@@ -32,20 +33,18 @@ const request = axios.create({
 
 // 添加请求拦截器(参考exchange的token处理)
 request.interceptors.request.use((config)=>{
-  // 检查请求路径是否包含login，如果不包含则添加token
-  if (!config.url?.includes('login')) {
-    const token = isSubFlag ? localStorage.getItem('intergration_token') : localStorage.getItem('aisys-token');
-    if (token) {
-      config.headers.authorization = token;
-    }
+  const publicAuthRequest = /\/auth\/(login|register)$/.test(config.url ?? '')
+  if (!publicAuthRequest) {
+    const token = getAuthToken()
+    if (!token) return Promise.reject(new Error('未登录'))
+    config.headers.authorization = `Bearer ${token}`
   }
   return config;
 })
 
-request.interceptors.response.use((config)=>{
-   if(config.data.code === 200){
-    return config.data
-   }
+request.interceptors.response.use((response)=>{
+   if (response.data?.code === 7001 || response.data?.code === 7002) clearAuthToken()
+   return response.data
 })
 
 export default request

@@ -7,10 +7,19 @@ export interface ApiResponse<T = unknown> {
     data: T
 }
 
+export interface AuthUser {
+    user_id: string
+    account: string
+    displayName: string
+    token: string
+    appRuleList: string[]
+}
+
 const api = {
     test:'/',
-    login:'/portal/login',
-    reqUserInfo:'/portal/userInfo',
+    login:'/auth/login',
+    register:'/auth/register',
+    reqUserInfo:'/auth/userInfo',
 }
 
 export const testApi = ()=>{
@@ -20,12 +29,20 @@ export const testApi = ()=>{
         method:'GET'
     })
 }
-export const loginApi = (data: any): Promise<ApiResponse<{ token?: string }>> => {
+export const loginApi = (data: { account: string; password: string; appName?: string }): Promise<ApiResponse<AuthUser>> => {
     return request({
         url:`${api_url}${api.login}`,
         method:'POST',
         data
-    }) as unknown as Promise<ApiResponse<{ token?: string }>>
+    }) as unknown as Promise<ApiResponse<AuthUser>>
+}
+
+export const registerApi = (data: { account: string; password: string; displayName?: string }): Promise<ApiResponse<AuthUser>> => {
+    return request({
+        url:`${api_url}${api.register}`,
+        method:'POST',
+        data
+    }) as unknown as Promise<ApiResponse<AuthUser>>
 }
 
 export const reqUserInfoApi = (): Promise<ApiResponse> => {

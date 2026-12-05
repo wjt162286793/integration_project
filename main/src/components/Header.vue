@@ -70,6 +70,7 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { clearAuthToken } from '../../../shared/auth-runtime'
 import { navigateSubApp, subAppNavigation } from '@/subapp-navigation'
 
 defineProps<{
@@ -89,7 +90,7 @@ const goToSettings = () => {
 }
 
 const logout = () => {
-  localStorage.removeItem('intergration_token')
+  clearAuthToken()
   router.replace('/login')
 }
 </script>

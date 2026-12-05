@@ -3,6 +3,8 @@ import './index.less';
 import { Menu,Button } from 'antd';
 import { menuListType } from './type';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { clearAuthToken, getAuthToken } from '../../../../shared/auth-runtime'
+import { getUserInfoApi } from '@/api'
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -72,18 +74,36 @@ export default function Dashboard() {
   const isSubAppFlag = window.__POWERED_BY_WUJIE__
 
   const logoutHandler = () => {
-    localStorage.removeItem('bigdata_token')
+    clearAuthToken()
     navigate('/login')
   }
   // 
   useEffect(() => {
-    if(!isSubAppFlag){
-      let token = localStorage.getItem('bigdata_token')
-      if(!token){
+    let active = true
+    const validateSession = async () => {
+      const token = getAuthToken()
+      if (!token && !isSubAppFlag) {
         navigate('/login')
+        return
       }
+
+      if (token) {
+        try {
+          const response: any = await getUserInfoApi()
+          if (response?.code !== 200 || !response.data?.appRuleList?.includes('bigdata')) {
+            clearAuthToken()
+            if (active) navigate('/login')
+            return
+          }
+        } catch {
+          if (active) navigate('/login')
+          return
+        }
+      }
+      if (active) initActiveKey()
     }
-    initActiveKey()
+    void validateSession()
+    return () => { active = false }
   }, [])
 
   return (

@@ -4,6 +4,7 @@ import { Button, message } from 'antd'
 import { useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { UiSubAppNavigationItem } from '../../../shared/ui-runtime'
+import { clearAuthToken } from '../../../shared/auth-runtime'
 
 const menuList: UiSubAppNavigationItem[] = [
     { name: '买币', path: 'buyCoin', key: 'buyCoin' },
@@ -74,7 +75,7 @@ const Index: React.FC<{
                 user_id: ''
             }
         })
-        localStorage.removeItem('rx-token')
+        clearAuthToken()
 
         messageApi.success('退出登录');
 

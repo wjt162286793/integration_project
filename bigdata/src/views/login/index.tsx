@@ -1,4 +1,4 @@
-import React, { useState,useContext, useEffect  } from "react";
+import React, { useState, useContext, useEffect } from "react";
 import {
   Button,
   Form,
@@ -7,111 +7,193 @@ import {
   Typography,
   Card,
 } from "antd";
-import { LockOutlined, UserOutlined} from "@ant-design/icons";
-import {useNavigate} from 'react-router-dom'
+import { LockOutlined, UserOutlined, IdcardOutlined } from "@ant-design/icons";
+import { useNavigate } from 'react-router-dom'
 import './index.less'
 import { GlobalContext } from '@/global/context';
+import { getUserInfoApi, loginApi, registerApi } from '@/api'
+import { getAuthToken, setAuthToken } from '../../../../shared/auth-runtime'
  
 const { Title } = Typography;
  
 interface LoginFormData {
   username: string;
   password: string;
+  displayName?: string;
+  confirmPassword?: string;
   remember: boolean;
 }
 
- 
 const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
+  const [isRegister, setIsRegister] = useState(false);
+  const [messageApi, contextHolder] = message.useMessage();
   const navigate = useNavigate()
- 
-  const onFinish = (values: LoginFormData) => {
-    setLoading(true);
-    console.log("Received values of form: ", values);
-    setTimeout(() => {
-      localStorage.setItem('bigdata_token','123456')
-      setLoading(false);
-      message.success("登录成功！");
-      navigate('/dashBoard')
-    });
-  };
-  const globalText = useContext(GlobalContext)
 
+  const globalText = useContext(GlobalContext)
+  const isSubAppFlag = globalText.isSubAppFlag
+
+  const onFinish = async (values: LoginFormData) => {
+    setLoading(true);
+    try {
+      const response = isRegister
+        ? await registerApi({
+            account: values.username,
+            password: values.password,
+            displayName: values.displayName,
+          })
+        : await loginApi({ account: values.username, password: values.password })
+      const result = response as any
+
+      if (result?.code !== 200 || !result.data?.token) {
+        messageApi.error(result?.msg || '认证失败，请检查账号信息')
+        return
+      }
+      if (!result.data.appRuleList?.includes('bigdata')) {
+        messageApi.error('当前账号没有大数据系统访问权限')
+        return
+      }
+
+      setAuthToken(result.data.token)
+      messageApi.success(isRegister ? '注册成功，已为你登录' : '登录成功')
+      navigate('/dashBoard')
+    } catch {
+      messageApi.error('认证服务暂不可用，请稍后重试')
+    } finally {
+      setLoading(false)
+    }
+  };
 
   useEffect(()=>{
-  if(globalText.isSubAppFlag){
-    // message.success("微前端模式直接登录！");
-    let token = localStorage.getItem('intergration_token')
-    if(token){
-       navigate('/dashBoard')
-    }
-  }else{
-          let token = localStorage.getItem('bigdata_token')
-      if(token){
+    if (isSubAppFlag) return
+    if (!getAuthToken()) return
+    getUserInfoApi().then((response: any) => {
+      if (response?.code === 200 && response.data?.appRuleList?.includes('bigdata')) {
         navigate('/dashBoard')
       }
-  }
-  },[])
-  
-  const isSubAppFlag = globalText.isSubAppFlag
+    }).catch(() => undefined)
+  }, [isSubAppFlag, navigate])
 
   return (
   <>
+      {contextHolder}
       {
       !isSubAppFlag && (
-            <div className="loginPage">
+            <main className="loginPage">
       <Card className="mainCard">
+        <div className="loginBrand">
+          <div className="brandMark">BD</div>
+          <span>INTEGRATION WORKSPACE</span>
+        </div>
         <div className="header">
           <Title level={2} className="title">
-            WJT数字系统登录
+            {isRegister ? '创建大数据系统账号' : '欢迎使用大数据系统'}
           </Title>
+          <p className="subtitle">
+            {isRegister ? '注册一次，即可访问已开放的业务应用。' : '使用集成平台账号安全登录，继续你的工作。'}
+          </p>
         </div>
  
         <Form
           name="normal_login"
-          className=""
-          initialValues={{ remember: true, username: 'admin', password: 'admin' }}
+          className="loginForm"
+          layout="vertical"
+          initialValues={{ remember: true }}
           onFinish={onFinish}
+          preserve={false}
         >
+          {isRegister && (
+            <Form.Item
+              name="displayName"
+              label="显示名称"
+              rules={[{ required: true, message: '请输入显示名称' }, { max: 64, message: '显示名称不能超过 64 个字符' }]}
+            >
+              <Input
+                prefix={<IdcardOutlined />}
+                placeholder="请输入显示名称"
+                className="formItem"
+                autoComplete="name"
+                size="large"
+              />
+            </Form.Item>
+          )}
           <Form.Item
             name="username"
-            rules={[{ required: true, message: "请输入您的用户名!" }]}
+            label="账号"
+            rules={[
+              { required: true, message: "请输入账号" },
+              { min: 3, max: 64, message: '账号长度为 3 至 64 位' },
+              { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]*$/, message: '账号仅支持字母、数字、点、横线和下划线' },
+            ]}
           >
             <Input
-              prefix={<UserOutlined className="" />}
-              placeholder="用户名"
+              prefix={<UserOutlined />}
+              placeholder="请输入账号"
               className="formItem"
+              autoComplete="username"
+              size="large"
             />
           </Form.Item>
  
           <Form.Item
             name="password"
-            rules={[{ required: true, message: "请输入您的密码!" }]}
+            label="密码"
+            rules={[
+              { required: true, message: "请输入密码" },
+              ...(isRegister ? [{ min: 8, max: 128, message: '密码长度为 8 至 128 位' }] : []),
+            ]}
           >
-            <Input
-              prefix={<LockOutlined className="" />}
-              type="password"
-              placeholder="密码"
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder={isRegister ? '至少 8 位密码' : '请输入密码'}
               className="formItem"
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              size="large"
             />
           </Form.Item>
+          {isRegister && (
+            <Form.Item
+              name="confirmPassword"
+              label="确认密码"
+              dependencies={['password']}
+              rules={[
+                { required: true, message: '请再次输入密码' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    return !value || getFieldValue('password') === value
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('两次输入的密码不一致'))
+                  },
+                }),
+              ]}
+            >
+              <Input.Password
+                prefix={<LockOutlined />}
+                placeholder="请再次输入密码"
+                className="formItem"
+                autoComplete="new-password"
+                size="large"
+              />
+            </Form.Item>
+          )}
  
-          <Form.Item>
-            <Form.Item name="remember" valuePropName="checked" noStyle>
-                          <Button
+          <Form.Item className="submitItem">
+            <Button
               type="primary"
               htmlType="submit"
               className="formItem"
               loading={loading}
             >
-              登录
+              {isRegister ? '注册并登录' : '登录'}
             </Button>
-            </Form.Item>
           </Form.Item>
         </Form>
-
+        <Button className="modeSwitch" type="link" onClick={() => setIsRegister((value) => !value)}>
+          {isRegister ? '已有账号？返回登录' : '还没有账号？立即注册'}
+        </Button>
+        <p className="securityNote">登录凭证与集成平台及其他业务系统共用。</p>
       </Card>
-    </div>
+    </main>
       )
     }
     {
