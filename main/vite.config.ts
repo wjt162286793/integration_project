@@ -21,6 +21,10 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/mainapi/, '')
         },
+        '/fileMode': {
+          target: 'http://localhost:8051',
+          changeOrigin: true
+        },
         '/exchange-sub-api': {
           target: 'http://localhost:8051',
           changeOrigin: true,
@@ -38,7 +42,7 @@ export default defineConfig(({ mode }) => {
         '/bigdata-sub-api': {
           target: 'http://localhost:8051',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/bigdata-sub-api\/bigdataApi/, '/bigdata').replace(/^\/bigdata-sub-api/, ''),
+          rewrite: (path) => path.replace(/^\/bigdata-sub-api\/bigdataApi/, '').replace(/^\/bigdata-sub-api/, ''),
           headers: {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS'

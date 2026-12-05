@@ -12,6 +12,7 @@ import './index.less'
 import useAuthCheck from '@/hooks/useAuthCheck'; // 导入登录检查Hook
 import { buyInfoApi, orderApi, cancelOrderApi,payhdApi } from '@/api'
 import { useSearchParams } from 'react-router-dom';
+import { getAuthToken } from '../../../../../shared/auth-runtime'
 
 const options: CheckboxGroupProps<string>['options'] = [
   { label: '支付宝', value: 'zfb' },
@@ -87,13 +88,17 @@ const Index: React.FC = () => {
     console.log(wsUrl,'???===wsUrl')
     const newSocket = new WebSocket(`${wsUrl}/pay`);
 
-    
     setSocket(newSocket);
       setSocket(newSocket);
   
       newSocket.onopen = () => {
-          // ✅ 在连接成功后发送数据
-          newSocket.send(payId);
+          const token = getAuthToken();
+          if (!token) {
+              messageApi.error('登录状态已失效，请重新登录');
+              newSocket.close(1008, 'authentication required');
+              return;
+          }
+          newSocket.send(JSON.stringify({ id: payId, token }));
       };
   
       newSocket.onmessage = (e) => {
@@ -117,7 +122,7 @@ const Index: React.FC = () => {
   
       newSocket.onclose = (event) => {
           // 根据关闭码判断是否需要重连
-          if (event.code !== 1000 && order) {
+          if (event.code !== 1000 && event.code !== 1008 && order) {
               // 非正常关闭且订单状态仍为true时重连
               setTimeout(createWs, 3000);
           }

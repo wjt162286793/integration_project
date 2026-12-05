@@ -36,20 +36,6 @@ const isProxy = typeof window !== 'undefined' && window.location.pathname.starts
 const isSubFlag = typeof window !== 'undefined' && !!(window as any).__POWERED_BY_WUJIE__;
 const fileModeBase = isProxy || isSubFlag ? '/bigdata-sub-api/fileMode' : '/fileMode';
 
-const getBaseUrl = () => {
-  const env_mode = import.meta.env.MODE;
-  if (env_mode === 'development' && import.meta.env.VITE_API_URL) {
-    return String(import.meta.env.VITE_API_URL).replace(/\/+$/, '');
-  }
-  if (isSubFlag) {
-    return '/bigdata-sub-api';
-  }
-  if (env_mode === 'development') {
-    return 'http://127.0.0.1:8051';
-  }
-  return 'http://82.157.193.128:8051';
-};
-
 const FileUploader: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -126,9 +112,24 @@ const FileUploader: React.FC = () => {
   };
 
   const downLoadHandler = (record: any) => {
-    const baseUrl = getBaseUrl();
     const tusId = record.tus_id || record.hash;
-    window.open(`${baseUrl}/uploadFile/${encodeURIComponent(tusId)}`);
+    const token = getAuthToken();
+    if (!token) {
+      message.error('登录状态已失效，请重新登录');
+      return;
+    }
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `${fileModeBase}/download/${encodeURIComponent(tusId)}`;
+    form.target = '_blank';
+    const tokenField = document.createElement('input');
+    tokenField.type = 'hidden';
+    tokenField.name = 'token';
+    tokenField.value = token;
+    form.appendChild(tokenField);
+    document.body.appendChild(form);
+    form.submit();
+    form.remove();
   };
 
   const deleteHandler = (record: any) => {
