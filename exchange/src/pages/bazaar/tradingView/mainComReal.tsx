@@ -1,16 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { Button, Modal } from 'antd'
+import { useNavigate } from 'react-router-dom'
 import { createChart, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts'
 import { marketKlineApi } from '@/api'
 
-const MainComReal: React.FC = () => {
+const toolDetails: Record<string, string> = {
+  '现货网格': '适用于区间震荡的演示策略。真实网格下单与收益计算尚未开放。',
+  '现货马丁格尔': '按预设间隔分批挂单的策略说明。此处只展示策略用途，不会自动创建委托。',
+  '策略交易': '策略运行、风险参数和历史表现目前仅为演示说明。',
+  '现货跟单': '跟随交易员的服务尚未开放，不会连接或复制任何真实账户。'
+}
+
+const MainComReal: React.FC<{ symbol: string }> = ({ symbol }) => {
   const ref = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
+  const [selectedTool, setSelectedTool] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
     let chart: ReturnType<typeof createChart> | null = null
+    let disposed = false
     const load = async () => {
       try {
-        const res: any = await marketKlineApi({ symbol: 'BTCUSDT', interval: '15m', limit: 500 })
+        setError('')
+        const res: any = await marketKlineApi({ symbol, interval: '15m', limit: 500 })
+        if (disposed) return
         if (res?.code !== 200 || !res.data?.length || !ref.current) {
           setError(res?.msg || '暂无行情数据')
           return
@@ -41,22 +55,30 @@ const MainComReal: React.FC = () => {
     }
     load()
     return () => {
+      disposed = true
       if (chart) {
         window.removeEventListener('resize', (chart as any).__resize)
         chart.remove()
       }
     }
-  }, [])
+  }, [symbol])
 
   return <div className="tradingmainDom">
     <div className="topTitle"><h5>图表</h5>{error && <span>{error}</span>}</div>
     <div className="mainChartOutDom"><div ref={ref} className="mainChartDom" /></div>
-    <div className="chartBottomDom"><h5>工具</h5><ul className="toolsUl">
-      <li><p className="label">现货网络</p><p>低买高卖 / 震荡向上行情 / 断中长线</p></li>
-      <li><p className="label">现货马丁格尔</p><p>信号触发 / 震荡行情 / 分批加仓</p></li>
-      <li><p className="label">策略交易</p><p>多种智能策略，祝您轻松交易</p></li>
-      <li><p className="label">现货跟单</p><p>与全球顶级交易员一起赚钱</p></li>
+    <div className="chartBottomDom"><h5>工具 · 策略说明</h5><ul className="toolsUl">
+      <li role="button" tabIndex={0} onClick={() => setSelectedTool('现货网格')}><p className="label">现货网格</p><p>低买高卖 / 震荡行情 / 区间策略演示</p></li>
+      <li role="button" tabIndex={0} onClick={() => setSelectedTool('现货马丁格尔')}><p className="label">现货马丁格尔</p><p>信号触发 / 震荡行情 / 分批加仓</p></li>
+      <li role="button" tabIndex={0} onClick={() => setSelectedTool('策略交易')}><p className="label">策略交易</p><p>查看策略说明与当前开放能力</p></li>
+      <li role="button" tabIndex={0} onClick={() => setSelectedTool('现货跟单')}><p className="label">现货跟单</p><p>了解跟单功能当前状态</p></li>
     </ul></div>
+    <Modal title={`${selectedTool} · 演示说明`} open={Boolean(selectedTool)} onCancel={() => setSelectedTool('')} footer={[
+      <Button key="close" onClick={() => setSelectedTool('')}>关闭</Button>,
+      <Button key="spot" type="primary" onClick={() => navigate('/home/trade/spot')}>前往现货交易</Button>
+    ]}>
+      <p>{toolDetails[selectedTool] || ''}</p>
+      <p>演示内容不会自动下单，也不构成投资建议。</p>
+    </Modal>
   </div>
 }
 

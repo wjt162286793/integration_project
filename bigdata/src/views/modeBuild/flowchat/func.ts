@@ -2,8 +2,6 @@ import { register } from '@antv/x6-react-shape'
 import AlgoNode from './AlgoNode';
 import { Graph, Node, Edge } from "@antv/x6"; //导入X6的核心模块
 import { Stencil } from "@antv/x6-plugin-stencil"; //图例
-import { dataInfoItemType } from './type'
-import { cloneDeep } from 'lodash';
 
 
 
@@ -686,15 +684,8 @@ export const toSmallHandler = (graph: Graph) => {
 // };
 
 //右键点击节点的函数
-export const contextmenuNodeHandler = (event, setNode, setNodeData, setNodeMenuVisible, setMenuPosition) => {
+export const contextmenuNodeHandler = (event, setNode, setNodeMenuVisible, setMenuPosition) => {
   setNode(event.node)
-  // const info = dataInfo.find(item => item.id === event.node.id)
-  setNodeData({
-    label: event.node.data?.label || '新增节点',
-    desc: event.node.data?.desc || '',
-    status: event.node.data?.status || 'default',
-    color: event.node.data?.color || '#5F95FF',
-  })
   setNodeMenuVisible(true)
   setMenuPosition({ x: event.e.clientX, y: event.e.clientY })
 
@@ -756,7 +747,10 @@ export const addNodeHandler = ({ node }: { node: Node }) => {
     color: node.getData()?.color || '#5F95FF',
   }
   node.setData(data)
-  node.label = data.label
+  node.setAttrs({
+    text: { text: data.label },
+    label: { text: data.label },
+  })
 
   // setDataInfo(prevDataInfo => {
   //   console.log(prevDataInfo, '修改前的快照')

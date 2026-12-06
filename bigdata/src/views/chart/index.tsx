@@ -1,20 +1,33 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { Alert, Spin } from 'antd'
+import { chartOverviewApi } from '@/api'
 import './index.less'
 import LeftCom from './leftCom'
 import RightCom from './rightCom'
 import MapCom from './mapCom'
 
-export default function index() {
+export default function ChartDashboard() {
+  const [overview, setOverview] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    chartOverviewApi().then((response: any) => {
+      if (response?.code !== 200) throw new Error(response?.msg || '看板数据加载失败')
+      setOverview(response.data)
+    }).catch((reason: any) => setError(reason?.message || '看板数据加载失败')).finally(() => setLoading(false))
+  }, [])
+
   return (
     <div className='chartDataBox'>
       <div className='titleBox'>
-        大屏数据看板
+        大屏数据看板 <small>数据来自系统演示统计</small>
       </div>
-      <div className='contentBox'>
-       <LeftCom />
-       <MapCom />
-       <RightCom />
-      </div>
+      {error ? <Alert type="error" showIcon message={error} /> : loading || !overview ? <div className="chart-loading"><Spin tip="看板数据加载中" /></div> : <div className='contentBox'>
+       <LeftCom overview={overview} />
+       <MapCom overview={overview.map} />
+       <RightCom overview={overview} />
+      </div>}
       </div>
   )
 }

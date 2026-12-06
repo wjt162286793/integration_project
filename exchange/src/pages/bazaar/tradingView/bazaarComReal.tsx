@@ -1,29 +1,40 @@
-import React, { useEffect, useState } from 'react'
-import { Input, Row, Col, Tabs } from 'antd'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Input, Row, Col, Tabs, message } from 'antd'
+import { useNavigate } from 'react-router-dom'
 import { marketOverviewApi } from '@/api'
 
-const BazaarComReal: React.FC = () => {
+const BazaarComReal: React.FC<{ selectedSymbol: string }> = ({ selectedSymbol }) => {
   const [search, setSearch] = useState('')
   const [activeKey, setActiveKey] = useState('1')
   const [data, setData] = useState<any[]>([])
+  const [messageApi, contextHolder] = message.useMessage()
+  const navigate = useNavigate()
   useEffect(() => {
-    marketOverviewApi().then((res: any) => {
-      if (res?.code === 200) setData(res.data || [])
-    })
+    const load = () => marketOverviewApi().then((res: any) => {
+      if (res?.code === 200) {
+        const uniquePairs = new Map<string, any>()
+        for (const item of res.data || []) {
+          if (item?.symbol && !uniquePairs.has(item.symbol)) uniquePairs.set(item.symbol, item)
+        }
+        setData(Array.from(uniquePairs.values()))
+      }
+      else messageApi.error(res?.msg || '市场行情加载失败')
+    }).catch(() => messageApi.error('市场行情加载失败'))
+    load()
+    const timer = window.setInterval(load, 5000)
+    return () => window.clearInterval(timer)
   }, [])
-  const source = data.filter((item) => ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'DOGEUSDT'].includes(item.symbol))
-  const virtualData = Array.from({ length: 100 }, (_, index) => {
-    const item = source[index % Math.max(source.length, 1)]
-    return item ? {
-      ...item,
-      virtualIndex: index,
-      price: Number((item.price * (1 + ((index % 9) - 4) * 0.0002)).toFixed(item.price < 1 ? 6 : 2)),
-      changePct: Number((item.changePct + ((index % 7) - 3) * 0.03).toFixed(4))
-    } : null
-  }).filter(Boolean) as any[]
-  const visible = virtualData.filter((item) => item.symbol.toLowerCase().includes(search.toLowerCase()))
+  const visible = useMemo(() => {
+    const matches = data.filter((item) => item.symbol.toLowerCase().includes(search.toLowerCase()))
+    return activeKey === '2'
+      ? matches.slice().sort((left, right) => Math.abs(right.changePct) - Math.abs(left.changePct)).slice(0, 6)
+      : matches
+  }, [activeKey, data, search])
+  const selectSymbol = (symbol: string) => {
+    navigate(`/home/bazaar/tradingView?type=${symbol.replace('USDT', '')}`)
+  }
   const items = [{ key: '1', label: '市场' }, { key: '2', label: '市场异动' }]
-  return <div className="bazaarComDom"><Tabs activeKey={activeKey} items={items} onChange={setActiveKey} className="dark-theme-tabs" /><div className="searchDom"><Input placeholder="搜索币对" value={search} onChange={(event) => setSearch(event.target.value)} /><div className="listDom1"><Row className="titleRow"><Col span={10}>名称/24小时量</Col><Col span={7} className="rightItem">最新价</Col><Col span={7} className="rightItem">涨跌幅</Col></Row>{visible.map((item) => <Row key={`${item.symbol}-${item.virtualIndex}`} className="dataRow"><Col span={10}><p>{item.symbol} <span style={{ color: '#b3611b' }}>10x</span></p><p style={{ color: '#888' }}>{item.volume ?? '--'}</p></Col><Col span={7} className="rightItem">{item.price}</Col><Col span={7} className="rightItem" style={{ color: item.changePct >= 0 ? '#4fb850' : '#d93a2c' }}>{item.changePct >= 0 ? '+' : ''}{item.changePct}%</Col></Row>)}{!visible.length && <div className="empty-orders">暂无市场数据</div>}</div></div></div>
+  return <div className="bazaarComDom">{contextHolder}<Tabs activeKey={activeKey} items={items} onChange={setActiveKey} className="dark-theme-tabs" /><div className="searchDom"><Input placeholder="搜索币对" value={search} onChange={(event) => setSearch(event.target.value)} /><div className="listDom1"><Row className="titleRow"><Col span={10}>名称/24小时量</Col><Col span={7} className="rightItem">最新价</Col><Col span={7} className="rightItem">涨跌幅</Col></Row>{visible.map((item) => <Row key={item.symbol} className={`dataRow market-row ${selectedSymbol === item.symbol ? 'selected' : ''}`} onClick={() => selectSymbol(item.symbol)}><Col span={10}><p>{item.symbol} <span style={{ color: '#8b9099', fontSize: 11 }}>模拟</span></p><p style={{ color: '#888' }}>{Number(item.volume || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></Col><Col span={7} className="rightItem">{Number(item.price).toLocaleString(undefined, { maximumFractionDigits: item.price < 1 ? 6 : 2 })}</Col><Col span={7} className="rightItem" style={{ color: item.changePct >= 0 ? '#4fb850' : '#d93a2c' }}>{item.changePct >= 0 ? '+' : ''}{item.changePct}%</Col></Row>)}{!visible.length && <div className="empty-orders">暂无市场数据</div>}</div></div></div>
 }
 
 export default BazaarComReal

@@ -11,11 +11,11 @@ interface AlgoNodeProps {
 const AlgoNode:React.FC<AlgoNodeProps> = (props) => {
   const { node } = props
   const data = node?.getData() as NodeStatus
-  const { label, status = 'default' } = data
+  const { label, status = 'default', color = '#5F95FF', desc = '' } = data
 
   return (
 
-    <div className={`node ${status}`}>
+    <div className={`node ${status}`} style={{ borderLeftColor: color }} title={desc}>
       {/* <DeploymentUnitOutlined /> */}
       <span className="label">{label}</span>
       <span className="status">

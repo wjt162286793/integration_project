@@ -54,6 +54,7 @@ const Index: React.FC = () => {
 
 
     const [rateList, setRateList] = useState<{ from: string; to: string; rateValue: string }[]>([])
+    const [submitting, setSubmitting] = useState(false)
 
     const [doneType, setDoneType] = useState('buy')
     const changeDoneType = (type: string) => {
@@ -157,8 +158,8 @@ const Index: React.FC = () => {
         marketRatesApi().then((res: any) => {
             if (res?.code === 200) {
                 setRateList((res.data || []).map((item: any) => ({ ...item, rateValue: String(item.rate) })))
-            }
-        })
+            } else messageApi.error(res?.msg || '参考汇率加载失败')
+        }).catch(() => messageApi.error('参考汇率加载失败'))
     }, [])
 
     useEffect(() => {
@@ -202,14 +203,19 @@ const Index: React.FC = () => {
         }
     }
     const coinDisabledHandler = () => {
+        const hasRate = doneType === 'buy'
+            ? rateList.some(item => item.from === buy_value_2 && item.to === buy_value_1)
+            : rateList.some(item => item.from === sell_value_1 && item.to === sell_value_2)
         if (doneType === 'buy') {
-            if (estimateHandler(buy_send) && estimateHandler(buy_get)) {
+            const fiatAmount = Number(buy_send)
+            if (hasRate && estimateHandler(buy_send) && estimateHandler(buy_get) && fiatAmount >= 10 && fiatAmount <= 5_000_000) {
                 return false
             } else {
                 return true
             }
         } else {
-            if (estimateHandler(sell_send) && estimateHandler(sell_get)) {
+            const fiatAmount = Number(sell_get)
+            if (hasRate && estimateHandler(sell_send) && estimateHandler(sell_get) && fiatAmount >= 10 && fiatAmount <= 5_000_000) {
                 return false
             } else {
                 return true
@@ -236,23 +242,23 @@ const Index: React.FC = () => {
                 get_value: sell_get
             }
         }
+        setSubmitting(true)
         createBuyApi(postData).then(res => {
-            if (res.code == 200) {
-                let pay_id = res.id
-                navigate(`/home/buyCoin/fast/payMethod?pay_id=${pay_id}`)
-            } else {
-                messageApi.open({
-                    type: 'error',
-                    content: '创建失败',
-                });
-            }
-
-        })
+            if (res.code === 200 && res.id) {
+                navigate(`/home/buyCoin/fast/payMethod?pay_id=${res.id}`)
+            } else messageApi.error(res.msg || '创建失败，请重试')
+        }).catch(() => messageApi.error('创建失败，请检查网络后重试'))
+            .finally(() => setSubmitting(false))
 
     }
     const toLogin = () => {
         disPatch({ type: 'setLoginModalFlag', data: true })
     }
+    const referenceRate = doneType === 'buy'
+        ? rateList.find(item => item.from === buy_value_2 && item.to === buy_value_1)
+        : rateList.find(item => item.from === sell_value_1 && item.to === sell_value_2)
+    const referenceFrom = doneType === 'buy' ? buy_value_2 : sell_value_1
+    const referenceTo = doneType === 'buy' ? buy_value_1 : sell_value_2
 
     return (
         <>
@@ -301,7 +307,7 @@ const Index: React.FC = () => {
                                                 />
                                             </div>
                                         </div>
-                                        <span className='tipsTitle'>10 - 5000,000 {buy_value_1}</span>
+                                    <span className='tipsTitle'>模拟结算金额需为 10 - 5,000,000 {buy_value_1}</span>
                                     </div>
                                     <div className='inputBox'>
                                         <span className='inputTitle'>我将收到</span>
@@ -345,7 +351,7 @@ const Index: React.FC = () => {
                                             />
                                         </div>
                                     </div>
-                                    <span className='tipsTitle'>10 - 5000,000 {sell_value_1}</span>
+                                    <span className='tipsTitle'>到账金额需为 10 - 5,000,000 {sell_value_2}，仅使用演示余额</span>
                                 </div>
                                 <div className='inputBox'>
                                     <span className='inputTitle'>我将收到</span>
@@ -375,24 +381,24 @@ const Index: React.FC = () => {
                             {
                                 doneType === 'buy' ? (
                                     <span>
-                                        参考价格 1 USDT = 7.13 CNY
+                                        {referenceRate ? `模拟参考汇率 1 ${referenceFrom} ≈ ${Number(referenceRate.rateValue).toLocaleString(undefined, { maximumFractionDigits: 8 })} ${referenceTo}` : '模拟参考汇率加载中'}
                                     </span>
                                 ) : (
                                     <span>
-                                        参考价格 1 CNY = 0.14 USDT
+                                        {referenceRate ? `模拟参考汇率 1 ${referenceFrom} ≈ ${Number(referenceRate.rateValue).toLocaleString(undefined, { maximumFractionDigits: 8 })} ${referenceTo}` : '模拟参考汇率加载中'}
                                     </span>
                                 )
                             }
                         </p>
                         {
                             !isSubAppFlag && 
-                               (reduxData.userInfoHandler.token ? (<Button className='coinBtn' type="primary" disabled={coinDisabledHandler()} onClick={toPayHandler}>选择付款方式</Button>) : (<Button className='coinBtn' type='primary' onClick={toLogin}>请先登录</Button>))
+                               (reduxData.userInfoHandler.token ? (<Button className='coinBtn' type="primary" disabled={coinDisabledHandler()} loading={submitting} onClick={toPayHandler}>选择付款方式</Button>) : (<Button className='coinBtn' type='primary' onClick={toLogin}>请先登录</Button>))
                             }
 
                     
                         {
                             isSubAppFlag && (
-                                <Button className='coinBtn' type="primary" disabled={coinDisabledHandler()} onClick={toPayHandler}>选择付款方式</Button>
+                                <Button className='coinBtn' type="primary" disabled={coinDisabledHandler()} loading={submitting} onClick={toPayHandler}>选择付款方式</Button>
                             )
                         }
 

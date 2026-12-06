@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import * as echarts from 'echarts';
 import {registerMapHandler} from '@/global/china'
-const mapCom:React.FC = ()=> {
+const mapCom:React.FC<{ overview: any }> = ({ overview })=> {
+  const containerRef = useRef<HTMLDivElement>(null)
 
     const points = [
   { value: [118.8062, 31.9208], itemStyle: { color: "#4ab2e5" } },
@@ -319,19 +320,26 @@ const option = {
     ],
   };
 
-const renderMap = ()=>{
-    registerMapHandler(echarts)
-            const chartDom = document.getElementById('data_map_box');
-        const Chart = echarts.init(chartDom, 'dark');
-    
-        Chart.setOption(option);
-}
 useEffect(()=>{
-  renderMap()
-})
+  if (!containerRef.current) return
+  registerMapHandler(echarts)
+  const chart = echarts.init(containerRef.current, 'dark')
+  const series = option.series.map((item: any, index) => {
+    if (index === 1) return { ...item, data: overview?.points || [] }
+    if (index === 2) return { ...item, data: overview?.lines || [] }
+    return item
+  })
+  chart.setOption({ ...option, series })
+  const resize = () => chart.resize()
+  window.addEventListener('resize', resize)
+  return () => {
+    window.removeEventListener('resize', resize)
+    chart.dispose()
+  }
+}, [overview])
 
     return  (  
-        <div className='data_map_box' id='data_map_box'>
+        <div className='data_map_box' id='data_map_box' ref={containerRef}>
        
         </div>
         )

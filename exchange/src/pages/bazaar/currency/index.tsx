@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import './index.less'
-import { Row, Col, Button, Input, Segmented, message } from 'antd'
+import { Row, Col, Button, Input, InputNumber, Modal, Segmented, Select, Tag, message } from 'antd'
 import { StarFilled, StarOutlined } from '@ant-design/icons'
 
 import BTCImg from '@/assets/img/BTC.png'
@@ -14,15 +14,24 @@ import { marketOverviewApi } from '@/api'
 
 const imageMap: Record<string, string> = { BTC: BTCImg, ETH: ETHImg, SOL: SOLImg, USDT: USDTImg, DOGE: DOGEImg }
 const labelMap: Record<string, string> = { BTC: '比特币', ETH: '以太坊', SOL: 'Solana', USDT: 'Tether', DOGE: 'Dogecoin' }
-const supportedAssets = new Set(Object.keys(imageMap))
 
 const Index: React.FC = () => {
     const navigate = useNavigate()
     const [filter, setFilter] = useState<'全部' | '自选'>('全部')
     const [search, setSearch] = useState('')
-    const [favorites, setFavorites] = useState<string[]>(['BTC', 'ETH'])
+    const [favorites, setFavorites] = useState<string[]>(() => {
+      try { return JSON.parse(localStorage.getItem('exchange-market-favorites') || '["BTC","ETH"]') } catch { return ['BTC', 'ETH'] }
+    })
     const [list, setList] = useState<any[]>([])
+    const [reminderItem, setReminderItem] = useState<any>(null)
+    const [targetPrice, setTargetPrice] = useState<number | null>(null)
+    const [direction, setDirection] = useState<'above' | 'below'>('above')
+    const [alerts, setAlerts] = useState<{ id: string; symbol: string; targetPrice: number; direction: 'above' | 'below' }[]>(() => {
+      try { return JSON.parse(localStorage.getItem('exchange-market-alerts') || '[]') } catch { return [] }
+    })
     const [messageApi, contextHolder] = message.useMessage();
+    const previousPrices = React.useRef<Record<string, number>>({})
+    const alertsRef = React.useRef(alerts)
     const startWithFn = (str: string) => {
         return str.startsWith('-')
     }
@@ -40,10 +49,16 @@ const Index: React.FC = () => {
       setFavorites((current) => current.includes(symbol) ? current.filter((item) => item !== symbol) : [...current, symbol])
     }
 
+    useEffect(() => { localStorage.setItem('exchange-market-favorites', JSON.stringify(favorites)) }, [favorites])
     useEffect(() => {
-      marketOverviewApi().then((res: any) => {
+      alertsRef.current = alerts
+      localStorage.setItem('exchange-market-alerts', JSON.stringify(alerts))
+    }, [alerts])
+
+    useEffect(() => {
+      const load = () => marketOverviewApi().then((res: any) => {
         if (res?.code === 200) {
-          setList((res.data || []).filter((item: any) => supportedAssets.has(String(item.symbol).replace('USDT', ''))).map((item: any) => {
+          const nextList = (res.data || []).map((item: any) => {
             const asset = String(item.symbol).replace('USDT', '')
             return {
               name: { label: labelMap[asset] || asset, value: asset, img: imageMap[asset] },
@@ -51,12 +66,45 @@ const Index: React.FC = () => {
               range: `${item.changePct >= 0 ? '+' : ''}${item.changePct}%`,
               marketValue: item.marketValue
             }
-          }))
+          })
+          const currentPrices = Object.fromEntries(nextList.map((item: any) => [item.name.value, Number(item.newPrice)]))
+          const triggered = alertsRef.current.filter((alert) => {
+            const previous = previousPrices.current[alert.symbol]
+            const current = currentPrices[alert.symbol]
+            if (current === undefined || previous === undefined) return false
+            return alert.direction === 'above'
+              ? previous < alert.targetPrice && current >= alert.targetPrice
+              : previous > alert.targetPrice && current <= alert.targetPrice
+          })
+          if (triggered.length) {
+            triggered.forEach((alert) => messageApi.success(`${alert.symbol} 已${alert.direction === 'above' ? '达到' : '跌至'}提醒价格 ${alert.targetPrice}`))
+            setAlerts((current) => current.filter((alert) => !triggered.some((item) => item.id === alert.id)))
+          }
+          previousPrices.current = currentPrices
+          setList(nextList)
         } else {
           messageApi.error(res?.msg || '市场行情加载失败')
         }
       }).catch(() => messageApi.error('市场行情加载失败'))
-    }, [messageApi])
+      load()
+      const timer = window.setInterval(load, 5000)
+      return () => window.clearInterval(timer)
+    }, [])
+
+    const saveReminder = () => {
+      if (!reminderItem || !targetPrice || targetPrice <= 0) {
+        messageApi.warning('请输入有效提醒价格')
+        return
+      }
+      setAlerts((current) => [...current, {
+        id: `${reminderItem.name.value}-${Date.now()}`,
+        symbol: reminderItem.name.value,
+        targetPrice,
+        direction
+      }])
+      messageApi.success(`已创建 ${reminderItem.name.value} 模拟价格提醒`)
+      setReminderItem(null)
+    }
 
     return (<div className='currencyDom'>
         {contextHolder}
@@ -78,7 +126,7 @@ const Index: React.FC = () => {
                         <Row className='dataRow' key={Item.name.value}>
                             <Col span={12} className='nameCol'>
                                 <Button type="text" className="favorite-btn" onClick={() => toggleFavorite(Item.name.value)}>{favorites.includes(Item.name.value) ? <StarFilled /> : <StarOutlined />}</Button>
-                                <img src={Item.name.img} />
+                                <img src={Item.name.img || USDTImg} alt={Item.name.value} />
                                 <div>
                                     <p className='labelP'>{Item.name.label}</p>
                                     <p className='nameP'>{Item.name.value}</p>
@@ -98,7 +146,9 @@ const Index: React.FC = () => {
                             </Col>
                             <Col span={3} className="action-col">
                                 <Button type="text" onClick={()=>toTradingView(Item.name.value)}>交易</Button>
-                                <Button type="text" onClick={() => messageApi.success(`已设置 ${Item.name.value} 价格提醒`)}>提醒</Button>
+                                <Button type="text" onClick={() => { setReminderItem(Item); setTargetPrice(Number(Item.newPrice)); setDirection('above') }}>
+                                  提醒{alerts.some((alert) => alert.symbol === Item.name.value) ? ` (${alerts.filter((alert) => alert.symbol === Item.name.value).length})` : ''}
+                                </Button>
                             </Col>
                         </Row>
                     )
@@ -107,6 +157,16 @@ const Index: React.FC = () => {
 
         </div>
         {!visibleList.length && <div className="market-empty">没有找到匹配的资产</div>}
+        <Modal open={Boolean(reminderItem)} title={`${reminderItem?.name.value || ''} 模拟价格提醒`} onCancel={() => setReminderItem(null)} onOk={saveReminder} okText="创建提醒" cancelText="取消">
+          <Tag color="gold">提醒仅在本页面打开时监测</Tag>
+          <p style={{ marginTop: 16 }}>当后台模拟行情触及目标价格时提醒一次，触发后会自动移除。</p>
+          <Select value={direction} onChange={setDirection} style={{ width: '100%', marginBottom: 12 }} options={[
+            { value: 'above', label: '价格达到或高于' },
+            { value: 'below', label: '价格达到或低于' }
+          ]} />
+          <InputNumber value={targetPrice} min={0.00000001} onChange={setTargetPrice} style={{ width: '100%' }} />
+          {alerts.length > 0 && <div style={{ marginTop: 16 }}><strong>待触发提醒</strong>{alerts.map((alert) => <p key={alert.id}>{alert.symbol} {alert.direction === 'above' ? '≥' : '≤'} {alert.targetPrice} <Button type="link" onClick={() => setAlerts((current) => current.filter((item) => item.id !== alert.id))}>移除</Button></p>)}</div>}
+        </Modal>
     </div>)
 }
 

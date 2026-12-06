@@ -1,39 +1,59 @@
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Col, Drawer, List, Row, Tag, message } from 'antd'
 import { CheckOutlined, ClockCircleOutlined, MailOutlined, RightOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
+import { finishTodoApi, readSystemMessageApi, systemMessageListApi, todoListApi } from '@/api'
 
-type Todo = { id: number; title: string; source: string; status: '待处理' | '进行中' | '已完成'; priority: '高' | '中' | '低'; due: string }
-type InboxMessage = { id: number; title: string; source: string; time: string; text: string; unread: boolean }
-
-const todoSeed: Todo[] = [
-  { id: 1, title: '构建 1 个流程图模型', source: '模型构建', status: '待处理', priority: '高', due: '今天 18:00' },
-  { id: 2, title: '新增一条以太坊数字资产', source: '数字资产', status: '待处理', priority: '中', due: '明天 12:00' },
-  { id: 3, title: '提交标签画像的流程审批', source: '模型构建', status: '进行中', priority: '高', due: '周五' },
-  { id: 4, title: '完成采购流程图节点配置', source: '模型构建', status: '已完成', priority: '低', due: '昨天' },
-]
-const messageSeed: InboxMessage[] = [
-  { id: 1, title: '模型已发布', source: '系统通知', time: '刚刚', text: '你构建的用户画像模型已经发布完成，可以前往模型构建模块查看详情。', unread: true },
-  { id: 2, title: '数字资产新增成功', source: '数字资产中心', time: '今天 10:32', text: '你新增的用户画像标签库已经通过校验并进入应用中状态。', unread: true },
-  { id: 3, title: '数据质量日报已生成', source: '数据质量', time: '昨天 18:20', text: '昨日数据质量评分为 96.8 分，共发现 3 个待处理问题。', unread: false },
-]
+type Todo = { id: string; title: string; source: string; status: string; priority: string; due: string }
+type InboxMessage = { id: string; title: string; source: string; time: string; text: string; unread: boolean }
 
 const ListCom: React.FC = () => {
   const navigate = useNavigate()
-  const [todos, setTodos] = useState(todoSeed)
-  const [messages, setMessages] = useState(messageSeed)
+  const [todos, setTodos] = useState<Todo[]>([])
+  const [messages, setMessages] = useState<InboxMessage[]>([])
   const [activeMessage, setActiveMessage] = useState<InboxMessage | null>(null)
   const [messageApi, contextHolder] = message.useMessage()
   const pendingCount = useMemo(() => todos.filter((item) => item.status !== '已完成').length, [todos])
   const unreadCount = useMemo(() => messages.filter((item) => item.unread).length, [messages])
 
-  const completeTodo = (todo: Todo) => {
-    setTodos((current) => current.map((item) => item.id === todo.id ? { ...item, status: '已完成' } : item))
-    messageApi.success('待办已完成')
+  const refresh = useCallback(async () => {
+    try {
+      const [todoResponse, messageResponse]: any[] = await Promise.all([todoListApi(), systemMessageListApi()])
+      if (todoResponse?.code !== 200 || messageResponse?.code !== 200) throw new Error(todoResponse?.msg || messageResponse?.msg || '工作台数据加载失败')
+      setTodos((todoResponse.data || []).map((item: any) => ({
+        id: String(item.id), title: item.title, source: item.detail || '工作台任务',
+        status: ['done', '已完成'].includes(item.status) ? '已完成' : item.status === '进行中' || item.status === 'running' ? '进行中' : '待处理',
+        priority: Number(item.level) === 1 ? '高' : Number(item.level) === 2 ? '中' : '低',
+        due: item.update_at || '未设置',
+      })))
+      setMessages((messageResponse.data || []).map((item: any) => ({
+        id: String(item.id), title: item.title, source: '系统通知',
+        time: item.create_at || '', text: item.content || '', unread: Number(item.msg_status) === 0,
+      })))
+    } catch (error: any) {
+      messageApi.error(error?.message || '工作台数据加载失败')
+    }
+  }, [messageApi])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  const completeTodo = async (todo: Todo) => {
+    try {
+      const response: any = await finishTodoApi({ id: todo.id, status: '已完成' })
+      if (response?.code !== 200) throw new Error(response?.msg || '待办更新失败')
+      messageApi.success('待办已完成')
+      await refresh()
+    } catch (error: any) {
+      messageApi.error(error?.message || '待办更新失败')
+    }
   }
-  const openMessage = (item: InboxMessage) => {
+  const openMessage = async (item: InboxMessage) => {
     setActiveMessage(item)
-    setMessages((current) => current.map((message) => message.id === item.id ? { ...message, unread: false } : message))
+    if (item.unread) {
+      const response: any = await readSystemMessageApi({ id: item.id })
+      if (response?.code === 200) await refresh()
+      else messageApi.error(response?.msg || '消息状态更新失败')
+    }
   }
 
   return <div className="listBox">

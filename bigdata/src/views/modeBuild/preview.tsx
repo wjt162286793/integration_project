@@ -1,10 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Button, Card, Input, Modal, Radio, Space, Tag, message } from 'antd'
-import { PlusOutlined, SaveOutlined, UndoOutlined } from '@ant-design/icons'
+import { Button, Card, message } from 'antd'
+import { PlusOutlined } from '@ant-design/icons'
 import { Graph, Shape, Node } from '@antv/x6'
+import { Selection } from '@antv/x6-plugin-selection'
+import { Clipboard } from '@antv/x6-plugin-clipboard'
+import { History } from '@antv/x6-plugin-history'
+import { modelDetailApi, saveModelApi } from '@/api'
+import GraphActionBar from './GraphActionBar'
+import NodeConfigModal, { emptyNodeConfig, getNodeConfig, NodeConfig } from './NodeConfigModal'
+import ModelNodePalette from './ModelNodePalette'
+import { createGraphCellId } from './graphUtils'
 import './preview.less'
 
-type PreviewType = 'mind' | 'pipeline' | 'topology'
+type PreviewType = 'mind'
+
+const paletteItems = [
+  { key: 'mind-node', label: '主题节点', description: '主题或分析分支', color: '#7a63eb' },
+]
 
 const previewNodePorts = {
   groups: {
@@ -65,15 +77,21 @@ const previewNodePorts = {
   ],
 }
 
-const Preview: React.FC<{ type: PreviewType; id?: string; title?: string; readOnly?: boolean }> = ({ type, id, title: providedTitle, readOnly = false }) => {
+const Preview: React.FC<{
+  type: PreviewType
+  id?: string
+  title?: string
+  readOnly?: boolean
+  onGraphReady?: (graph: Graph | null) => void
+}> = ({ type, id, title: providedTitle, readOnly = false, onGraphReady }) => {
   const [messageApi, contextHolder] = message.useMessage()
-  const title = providedTitle || (type === 'mind' ? '用户画像分析' : type === 'pipeline' ? '实时数据管道' : '平台服务拓扑')
+  const title = providedTitle || '用户画像分析'
   const containerRef = useRef<HTMLDivElement>(null)
   const graphRef = useRef<Graph | null>(null)
+  const [graphInstance, setGraphInstance] = useState<Graph | null>(null)
   const [selectedNode, setSelectedNode] = useState<Node | null>(null)
-  const [nodeLabel, setNodeLabel] = useState('')
-  const [nodeStatus, setNodeStatus] = useState('default')
-  const [nodeColor, setNodeColor] = useState('#1769ff')
+  const [nodeModalOpen, setNodeModalOpen] = useState(false)
+  const [newNodePosition, setNewNodePosition] = useState<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -87,43 +105,22 @@ const Preview: React.FC<{ type: PreviewType; id?: string; title?: string; readOn
         allowBlank: false,
         snap: { radius: 20 },
         allowMulti: true,
-        createEdge: () => new Shape.Edge({ attrs: { line: { stroke: '#9bb0ce', strokeWidth: 2, targetMarker: 'block' } } }),
-      },
-      selecting: { enabled: !readOnly, rubberband: true },
-    })
-    const colors = { mind: '#7a63eb', pipeline: '#e29b31', topology: '#0f9fa8' }
-    const node = (id: string, label: string, x: number, y: number, shape: string = 'rect') => graph.addNode({
-      id, x, y, width: 150, height: 54, shape, label,
-      ports: previewNodePorts,
-      data: { status: 'default', color: colors[type] },
-      attrs: {
-        body: { fill: '#fff', stroke: colors[type], strokeWidth: 2, rx: 12, ry: 12 },
-        label: { fill: '#243247', fontSize: 14, fontWeight: 600 },
+        createEdge: () => new Shape.Edge({ id: createGraphCellId(), attrs: { line: { stroke: '#9bb0ce', strokeWidth: 2, targetMarker: 'block' } } }),
       },
     })
-    const nodes = id
-      ? type === 'mind'
-        ? [node('root', '用户画像', 390, 230, 'ellipse'), node('profile', '基础属性', 120, 100), node('preference', '消费偏好', 660, 100), node('active', '活跃度', 120, 360), node('strategy', '营销策略', 660, 360)]
-        : type === 'pipeline'
-          ? [node('source', 'Kafka 埋点', 90, 230), node('clean', '清洗转换', 360, 230), node('feature', '特征加工', 630, 230), node('warehouse', '数据仓库', 900, 230)]
-          : [node('gateway', 'API 网关', 390, 80), node('service', '数据服务', 180, 280), node('model', '模型服务', 600, 280), node('store', '数据存储', 390, 460)]
-      : []
-    const links = id
-      ? type === 'mind'
-        ? [['root', 'profile'], ['root', 'preference'], ['root', 'active'], ['root', 'strategy']]
-        : type === 'pipeline'
-          ? [['source', 'clean'], ['clean', 'feature'], ['feature', 'warehouse']]
-          : [['gateway', 'service'], ['gateway', 'model'], ['service', 'store'], ['model', 'store']]
-      : []
-    links.forEach(([source, target]) => graph.addEdge({ source, target, attrs: { line: { stroke: '#9bb0ce', strokeWidth: 2, targetMarker: 'block' } } }))
+    if (!readOnly) {
+      graph
+        .use(new Selection({ rubberband: true, showNodeSelectionBox: true }))
+        .use(new Clipboard())
+        .use(new History())
+    }
+    const accentColor = '#7a63eb'
     let handleNativeContextMenu: ((event: MouseEvent) => void) | null = null
     if (!readOnly) {
       graph.on('node:contextmenu', ({ node: currentNode, e }) => {
         e.preventDefault()
         setSelectedNode(currentNode)
-        setNodeLabel(String(currentNode.attr('label/text') || '新增节点'))
-        setNodeStatus(currentNode.getData()?.status || 'default')
-        setNodeColor(currentNode.getData()?.color || colors[type])
+        setNodeModalOpen(true)
       })
       handleNativeContextMenu = (event: MouseEvent) => {
         const target = event.target as Element | null
@@ -133,43 +130,118 @@ const Preview: React.FC<{ type: PreviewType; id?: string; title?: string; readOn
         if (currentNode?.isNode()) {
           event.preventDefault()
           setSelectedNode(currentNode)
-          setNodeLabel(String(currentNode.attr('label/text') || '新增节点'))
-          setNodeStatus(currentNode.getData()?.status || 'default')
-          setNodeColor(currentNode.getData()?.color || colors[type])
+          setNodeModalOpen(true)
         }
       }
       containerRef.current.addEventListener('contextmenu', handleNativeContextMenu)
     }
     graphRef.current = graph
+    setGraphInstance(graph)
+    onGraphReady?.(graph)
+    if (id) {
+      const modelKind = type
+      modelDetailApi(modelKind, id).then((response: any) => {
+        if (response?.code !== 200) throw new Error(response?.msg || '模型加载失败')
+        const saved = response.data?.graph_json
+        if (saved && graphRef.current === graph) graph.fromJSON(saved)
+      }).catch((error: any) => messageApi.error(error?.message || '模型加载失败'))
+    }
     return () => {
       if (handleNativeContextMenu) containerRef.current?.removeEventListener('contextmenu', handleNativeContextMenu)
+      onGraphReady?.(null)
       graph.dispose()
       graphRef.current = null
     }
-  }, [id, type, readOnly])
+  }, [id, type, readOnly, onGraphReady])
 
-  const saveNode = () => {
-    if (!nodeLabel.trim()) {
-      messageApi.warning('节点名称不能为空')
+  const saveDraft = async () => {
+    if (!id || !graphRef.current) {
+      messageApi.error('模型尚未创建，请返回模型库重新打开')
       return
     }
-    if (!selectedNode) return
-
-    selectedNode.attr('label/text', nodeLabel.trim())
-    selectedNode.setData({ ...selectedNode.getData(), status: nodeStatus, color: nodeColor })
-    selectedNode.setAttrs({ body: { stroke: nodeColor }, label: { fill: nodeColor } })
-    setSelectedNode(null)
+    try {
+      const response: any = await saveModelApi(type, { id, graph_json: graphRef.current.toJSON() })
+      if (response?.code !== 200) throw new Error(response?.msg || '模型保存失败')
+      messageApi.success('图形草稿已保存')
+    } catch (error: any) {
+      messageApi.error(error?.message || '模型保存失败')
+    }
   }
 
   const addNode = () => {
-    graphRef.current?.addNode({
-      x: 260, y: 120, width: 150, height: 54, shape: 'rect', label: '新节点',
-      ports: previewNodePorts,
-      data: { status: 'default', color: '#1769ff' },
-      attrs: { body: { fill: '#fff', stroke: '#1769ff', strokeWidth: 2, rx: 12, ry: 12 }, label: { fill: '#243247', fontSize: 14 } },
-    })
+    setSelectedNode(null)
+    setNewNodePosition(null)
+    setNodeModalOpen(true)
   }
 
-  return <div className="preview-editor">{contextHolder}<div className="preview-toolbar"><div><Tag color="blue">{type === 'mind' ? '思维导图' : type === 'pipeline' ? '数据管道' : '服务拓扑'}</Tag><strong>{title}</strong><span className="preview-hint">{readOnly ? '查看模式' : '拖拽节点、连线或右键编辑'}</span></div>{!readOnly && <Space><Button icon={<PlusOutlined />} onClick={addNode}>添加节点</Button><Button icon={<UndoOutlined />} onClick={() => graphRef.current?.cleanSelection()}>取消选择</Button><Button type="primary" icon={<SaveOutlined />} onClick={() => messageApi.success('图形草稿已保存')}>保存草稿</Button></Space>}</div><div ref={containerRef} className="x6-preview-canvas" /><Card className="preview-info"><span>{readOnly ? '当前为只读查看模式' : '图形可编辑 · 支持拖拽、连线、右键配置名称、状态和颜色'}</span></Card>{!readOnly && <Modal title="编辑节点" open={Boolean(selectedNode)} onCancel={() => setSelectedNode(null)} onOk={saveNode} okText="保存" cancelText="取消"><div className="preview-node-field"><label>节点名称 <span>*</span></label><Input value={nodeLabel || '新增节点'} onChange={(event) => setNodeLabel(event.target.value)} placeholder="请输入节点名称" /></div><div className="preview-node-field"><label>节点状态</label><Radio.Group optionType="button" buttonStyle="solid" value={nodeStatus} options={[{ value: 'default', label: '未开始' }, { value: 'running', label: '进行中' }, { value: 'success', label: '已完成' }, { value: 'failed', label: '异常' }]} onChange={(event) => setNodeStatus(event.target.value)} /></div><div className="preview-node-field"><label>节点颜色</label><div className="preview-color-picker"><Input type="color" value={nodeColor} onChange={(event) => setNodeColor(event.target.value)} /><span>{nodeColor}</span></div></div></Modal>}</div>
+  const dropPaletteNode = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    if (event.dataTransfer.getData('application/x-model-node') !== 'mind-node' || !graphRef.current) return
+    const position = graphRef.current.clientToLocal(event.clientX, event.clientY)
+    setNewNodePosition({ x: position.x, y: position.y })
+    setSelectedNode(null)
+    setNodeModalOpen(true)
+  }
+
+  const saveNode = (nodeData: NodeConfig) => {
+    if (selectedNode) {
+      selectedNode.attr('label/text', nodeData.label)
+      selectedNode.setData({ ...selectedNode.getData(), ...nodeData })
+      selectedNode.setAttrs({ body: { stroke: nodeData.color }, label: { fill: '#243247' } })
+    } else if (graphRef.current) {
+      const index = graphRef.current.getNodes().length
+      graphRef.current.addNode({
+        id: createGraphCellId(),
+        x: newNodePosition?.x ?? (300 + (index % 4) * 180),
+        y: newNodePosition?.y ?? (140 + Math.floor(index / 4) * 100),
+        width: 150,
+        height: 54,
+        shape: 'rect',
+        label: nodeData.label,
+        ports: previewNodePorts,
+        data: nodeData,
+        attrs: { body: { fill: '#fff', stroke: nodeData.color, strokeWidth: 2, rx: 12, ry: 12 }, label: { fill: '#243247', fontSize: 14, fontWeight: 600 } },
+      })
+    }
+    setSelectedNode(null)
+    setNewNodePosition(null)
+    setNodeModalOpen(false)
+  }
+
+  return <div className="preview-editor">{contextHolder}
+    {!readOnly && <ModelNodePalette items={paletteItems} />}
+    <div className="preview-main">
+      <div className="preview-toolbar">
+        <div>
+          <span className="preview-type-label">思维导图</span>
+          <strong>{title}</strong>
+          <span className="preview-hint">{readOnly ? '查看模式' : '拖动节点排布分支，右键节点可编辑信息'}</span>
+        </div>
+      </div>
+      <div
+        ref={containerRef}
+        className="x6-preview-canvas"
+        onDragOver={readOnly ? undefined : (event) => event.preventDefault()}
+        onDrop={readOnly ? undefined : dropPaletteNode}
+      />
+      <Card className="preview-info">
+        <span>{readOnly ? '当前为只读查看模式' : '图形可编辑 · 支持拖拽、连线、右键配置名称、状态和颜色'}</span>
+      </Card>
+    </div>
+    <GraphActionBar
+      graph={graphInstance}
+      onSave={saveDraft}
+      readOnly={readOnly}
+      modelType="mind"
+      extraAction={!readOnly && <Button type="primary" size="small" icon={<PlusOutlined />} onClick={addNode}>添加节点</Button>}
+    />
+    {!readOnly && <NodeConfigModal
+      open={nodeModalOpen}
+      title={selectedNode ? '编辑思维节点' : '新增思维节点'}
+      initialValue={selectedNode ? getNodeConfig(selectedNode, '#7a63eb') : { ...emptyNodeConfig(), label: '新节点', color: '#7a63eb' }}
+      onCancel={() => { setNodeModalOpen(false); setSelectedNode(null); setNewNodePosition(null); }}
+      onSave={saveNode}
+    />}
+  </div>
 }
 export default Preview

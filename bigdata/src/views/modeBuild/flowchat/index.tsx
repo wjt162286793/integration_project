@@ -7,39 +7,30 @@ import { Snapline } from "@antv/x6-plugin-snapline";
 import { Keyboard } from "@antv/x6-plugin-keyboard";
 import { Clipboard } from "@antv/x6-plugin-clipboard";
 import { History } from "@antv/x6-plugin-history";
-import { Button, Modal, Input, Radio, message } from "antd";
-import { cloneDeep } from 'lodash';
-import { dataLists } from "./data";
+import { Button, message } from "antd";
+import { modelDetailApi, saveModelApi } from '@/api'
 import {
   createStencilHandler,
   addNodeHandler,
   addEdgeHandler,
-  copyHandler,
-  cutHandler,
-  pasteHandler,
-  rollbackHandler,
-  resetHandler,
-  allSelectHandler,
-  removeHandler,
-  toBigHandler,
-  toSmallHandler,
   contextmenuNodeHandler,
   contextmenuEdgeHandler
 } from "./func";
 import "./index.less";
 import { GlobalContext } from '@/global/context';
-
-const { TextArea } = Input;
+import GraphActionBar from '../GraphActionBar';
+import NodeConfigModal, { emptyNodeConfig, getNodeConfig, NodeConfig } from '../NodeConfigModal';
+import { createGraphCellId, isGraphCellId } from '../graphUtils';
 
 interface X6EditorProps {
   id?: string;
   readOnly?: boolean;
+  onGraphReady?: (graph: Graph | null) => void;
 }
 
-const X6Editor: React.FC<X6EditorProps> = ({ id, readOnly = false }) => {
+const X6Editor: React.FC<X6EditorProps> = ({ id, readOnly = false, onGraphReady }) => {
   const [graphInstance, setGraphInstance] = useState<Graph | null>(null);
   const [selectNode, setSelectNode] = useState<Node | null>(null);
-  const [selectNodeData, setSelectNodeData] = useState<any>(null);
   const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
   const [nodeMenuVisible, setNodeMenuVisible] = useState(false);
   const [edgeMenuVisible, setEdgeMenuVisible] = useState(false);
@@ -72,6 +63,7 @@ const X6Editor: React.FC<X6EditorProps> = ({ id, readOnly = false }) => {
         snap: { radius: 20 },
         createEdge() {
           return new Shape.Edge({
+            id: createGraphCellId(),
             attrs: {
               line: {
                 stroke: "#A2B1C3",
@@ -170,11 +162,23 @@ const X6Editor: React.FC<X6EditorProps> = ({ id, readOnly = false }) => {
     const graphContainer = document.getElementById("graph-container");
     let handleNativeContextMenu: ((event: MouseEvent) => void) | null = null;
     if (!readOnly) {
-      graph.on("node:added", ({ node }) => addNodeHandler({ node }));
-      graph.on("edge:added", addEdgeHandler);
+      graph.on("node:added", ({ node }) => {
+        if (!isGraphCellId(node.id)) {
+          graph.updateCellId(node, createGraphCellId());
+          return;
+        }
+        addNodeHandler({ node });
+      });
+      graph.on("edge:added", ({ edge }) => {
+        if (!isGraphCellId(edge.id)) {
+          graph.updateCellId(edge, createGraphCellId());
+          return;
+        }
+        addEdgeHandler({ edge });
+      });
       graph.on("node:contextmenu", (event) => {
         setEdgeMenuVisible(false)
-        contextmenuNodeHandler(event, setSelectNode, setSelectNodeData, setNodeMenuVisible, setMenuPosition)
+        contextmenuNodeHandler(event, setSelectNode, setNodeMenuVisible, setMenuPosition)
       });
       graph.on("edge:contextmenu", (event) => {
         setSelectNode(event.edge)
@@ -190,41 +194,55 @@ const X6Editor: React.FC<X6EditorProps> = ({ id, readOnly = false }) => {
         if (cell?.isNode()) {
           event.preventDefault();
           setEdgeMenuVisible(false);
-          contextmenuNodeHandler({ node: cell, e: event }, setSelectNode, setSelectNodeData, setNodeMenuVisible, setMenuPosition);
+          contextmenuNodeHandler({ node: cell, e: event }, setSelectNode, setNodeMenuVisible, setMenuPosition);
         }
       };
       graphContainer?.addEventListener("contextmenu", handleNativeContextMenu);
     }
 
     setGraphInstance(graph);
+    onGraphReady?.(graph);
     setIsReady(true);
 
     return () => {
       if (handleNativeContextMenu) graphContainer?.removeEventListener("contextmenu", handleNativeContextMenu);
+      onGraphReady?.(null);
       graph.dispose();
     };
-  }, [readOnly]);
+  }, [readOnly, onGraphReady]);
 
   // 数据加载效果
   useEffect(() => {
     if (!isReady || !graphInstance) return;
-
-    const data = id
-      ? dataLists.find(item => item.id === id)?.data
-      : [];
-    drawData(graphInstance, data);
+    if (!id) {
+      graphInstance.clearCells()
+      return
+    }
+    let active = true
+    modelDetailApi('flow', id).then((response: any) => {
+      if (response?.code !== 200) throw new Error(response?.msg || '模型加载失败')
+      if (active) drawData(graphInstance, response.data?.graph_json?.cells || [])
+    }).catch((error: any) => {
+      if (active) message.error(error?.message || '模型加载失败')
+    })
+    return () => { active = false }
   }, [id, isReady, graphInstance]);
 
   // 获取图形信息
-  const getGraphInfo = () => {
+  const saveGraph = async () => {
     if (!graphInstance) return;
-
-    const nodes = graphInstance.getNodes();
-    const edges = graphInstance.getEdges();
     const dataJson = graphInstance.toJSON();
-
-    console.log("图形信息:", { nodes, edges, dataJson });
-    message.success("图形信息已输出到控制台");
+    if (!id) {
+      message.error('模型尚未创建，请返回模型库重新打开')
+      return
+    }
+    try {
+      const response: any = await saveModelApi('flow', { id, graph_json: dataJson })
+      if (response?.code !== 200) throw new Error(response?.msg || '模型保存失败')
+      message.success('模型图形已保存')
+    } catch (error: any) {
+      message.error(error?.message || '模型保存失败')
+    }
   };
 
   // 节点操作
@@ -250,65 +268,46 @@ const X6Editor: React.FC<X6EditorProps> = ({ id, readOnly = false }) => {
   };
 
 
-  const handleModalOk = () => {
-    if (!selectNodeData?.label?.trim()) {
-      message.warning('节点名称不能为空');
-      return;
-    }
+const addNode = () => {
+    setSelectNode(null);
+    setIsModalOpen(true);
+  };
 
-    if (selectNode && selectNodeData) {
-      selectNode.setData({
-        ...selectNode.getData(),
-        ...selectNodeData,
-        status: selectNodeData.status || 'default',
-        color: selectNodeData.color || '#5F95FF',
-      });
+  const saveNode = (nodeData: NodeConfig) => {
+    if (selectNode) {
+      selectNode.setData({ ...selectNode.getData(), ...nodeData });
       selectNode.setAttrs({
-        body: {
-          stroke: selectNodeData.color || '#5F95FF',
-        },
-        text: {
-          fill: selectNodeData.color || '#262626',
-        },
+        text: { text: nodeData.label },
+        label: { text: nodeData.label },
+        body: { stroke: nodeData.color },
       });
-      setIsModalOpen(false);
+    } else if (graphInstance) {
+      const index = graphInstance.getNodes().length;
+      graphInstance.addNode({
+        id: createGraphCellId(),
+        x: 100 + (index % 4) * 210,
+        y: 90 + Math.floor(index / 4) * 80,
+        shape: '2-status-rect',
+        data: nodeData,
+      });
     }
+    setIsModalOpen(false);
+    setSelectNode(null);
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>, propName: string) => {
-    if (!selectNodeData) return;
-
-    const newData = cloneDeep(selectNodeData);
-    newData[propName] = e.target.value;
-    setSelectNodeData(newData);
-  };
 const globalText = useContext(GlobalContext)
   return (
     <div id="container" className={globalText?.isSubAppFlag?'container_subApp':'container'}>
       {!readOnly && <div id="stencil" />}
       <div id="graph-container" />
 
-      {!readOnly && <div className="operationDom">
-        <h4 className="title">节点操作</h4>
-        <ul className="operationList">
-          <li><Button type="primary" size="small" onClick={() => allSelectHandler(graphInstance)}>全选</Button></li>
-          <li><Button type="primary" size="small" onClick={() => copyHandler(graphInstance)}>复制</Button></li>
-          <li><Button type="primary" size="small" onClick={() => cutHandler(graphInstance)}>剪切</Button></li>
-          <li><Button type="primary" size="small" onClick={() => pasteHandler(graphInstance)}>粘贴</Button></li>
-          <li><Button type="primary" size="small" onClick={() => removeHandler(graphInstance)}>移除</Button></li>
-        </ul>
-
-        <h4 className="title">画布操作</h4>
-        <ul className="operationList">
-          <li><Button type="primary" size="small" onClick={() => rollbackHandler(graphInstance)}>回退</Button></li>
-          <li><Button type="primary" size="small" onClick={() => toBigHandler(graphInstance)}>放大</Button></li>
-          <li><Button type="primary" size="small" onClick={() => toSmallHandler(graphInstance)}>缩小</Button></li>
-          <li><Button type="primary" size="small" onClick={() => resetHandler(graphInstance)}>清空</Button></li>
-          <li><Button type="primary" size="small" onClick={getGraphInfo}>保存</Button></li>
-        </ul>
-
-        <Button type="primary" size="small" onClick={getGraphInfo}>获取信息</Button>
-      </div>}
+      <GraphActionBar
+        graph={graphInstance}
+        onSave={saveGraph}
+        readOnly={readOnly}
+        modelType="flow"
+        extraAction={!readOnly && <Button type="primary" size="small" onClick={addNode}>新增节点</Button>}
+      />
 
       {!readOnly && nodeMenuVisible && (
         <ul
@@ -339,57 +338,12 @@ const globalText = useContext(GlobalContext)
       )}
 
 
-      {!readOnly && <Modal
-        title="节点配置"
-        closable={false}
+      {!readOnly && <NodeConfigModal
         open={isModalOpen}
-        footer={[
-          <Button key="submit" type="primary" onClick={handleModalOk}>
-            保存
-          </Button>
-        ]}
-      >
-        <div className="node-config-field">
-          <label>节点名称 <span className="required-mark">*</span></label>
-          <Input
-            disabled={selectNode?.shape ? selectNode.shape[0] === '3' : false}
-            required
-            placeholder="请输入节点名称"
-            value={selectNodeData?.label || '新增节点'}
-            onChange={(e) => handleInputChange(e, 'label')}
-          />
-        </div>
-        <div className="node-config-field">
-          <label>节点简介</label>
-          <TextArea
-            rows={4}
-            value={selectNodeData?.desc || ''}
-            onChange={(e) => handleInputChange(e, 'desc')}
-          />
-        </div>
-        <div className="node-config-field">
-          <label>节点状态</label>
-          <Radio.Group
-            optionType="button"
-            buttonStyle="solid"
-            value={selectNodeData?.status || 'default'}
-            options={[
-              { value: 'default', label: '未开始' },
-              { value: 'running', label: '进行中' },
-              { value: 'success', label: '已完成' },
-              { value: 'failed', label: '异常' },
-            ]}
-            onChange={(event) => setSelectNodeData({ ...selectNodeData, status: event.target.value })}
-          />
-        </div>
-        <div className="node-config-field">
-          <label>节点颜色</label>
-          <div className="node-color-picker">
-            <Input type="color" value={selectNodeData?.color || '#5F95FF'} onChange={(e) => setSelectNodeData({ ...selectNodeData, color: e.target.value })} />
-            <span>{selectNodeData?.color || '#5F95FF'}</span>
-          </div>
-        </div>
-      </Modal>}
+        initialValue={selectNode ? getNodeConfig(selectNode) : emptyNodeConfig()}
+        onCancel={() => { setIsModalOpen(false); setSelectNode(null); }}
+        onSave={saveNode}
+      />}
     </div>
   );
 };

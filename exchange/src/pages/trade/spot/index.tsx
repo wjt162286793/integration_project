@@ -2,11 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, InputNumber, Table, Tag, message } from 'antd'
 import { StarFilled, StarOutlined } from '@ant-design/icons'
 import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
-import { cancelSpotOrderApi, createSpotOrderApi, marketKlineApi, marketOverviewApi, orderBookApi, spotOrdersApi } from '@/api'
+import { assetsApi, cancelSpotOrderApi, createSpotOrderApi, marketKlineApi, marketOverviewApi, orderBookApi, spotOrdersApi } from '@/api'
 import './index.less'
 
-type Order = { id: string; side: 'buy' | 'sell'; price: number; amount: number; status: string }
+type Order = { id: string; side: 'buy' | 'sell'; price: number; amount: number; status: string; source?: string }
 type Market = { symbol: string; price: number; changePct: number }
+type BookRow = { price: number; amount: number }
 
 const SpotChart: React.FC<{ symbol?: string }> = ({ symbol }) => {
   const ref = useRef<HTMLDivElement>(null)
@@ -53,57 +54,110 @@ const SpotTrade: React.FC = () => {
   const [price, setPrice] = useState(0)
   const [amount, setAmount] = useState(0)
   const [orders, setOrders] = useState<Order[]>([])
-  const [book, setBook] = useState<{ asks: { price: number; amount: number }[]; bids: { price: number; amount: number }[] }>({ asks: [], bids: [] })
+  const [book, setBook] = useState<{ midPrice?: number; asks: BookRow[]; bids: BookRow[] }>({ asks: [], bids: [] })
+  const [balances, setBalances] = useState<{ asset: string; available: number }[]>([])
+  const [orderFilter, setOrderFilter] = useState<'open' | 'closed'>('open')
+  const [submitting, setSubmitting] = useState(false)
   const [favorite, setFavorite] = useState(false)
   const [messageApi, contextHolder] = message.useMessage()
   const total = useMemo(() => price * amount, [price, amount])
+  const baseAsset = selected?.symbol.replace('USDT', '') || ''
+  const availableBalance = balances.find((item) => item.asset === (side === 'buy' ? 'USDT' : baseAsset))?.available || 0
 
   const selectMarket = (market: Market) => {
     setSelected(market)
     setPrice(market.price)
   }
-  const loadOrders = () => spotOrdersApi({ status: 'open' }).then((res: any) => {
+  const loadOrders = () => spotOrdersApi({ status: orderFilter }).then((res: any) => {
     if (res?.code === 200) setOrders(res.data || [])
+    else messageApi.error(res?.msg || '委托列表加载失败')
+  }).catch(() => messageApi.error('委托列表加载失败'))
+  const loadBalances = () => assetsApi().then((res: any) => {
+    if (res?.code === 200) setBalances(res.data || [])
   })
   useEffect(() => {
-    marketOverviewApi().then((res: any) => {
+    const loadMarkets = (initial = false) => marketOverviewApi().then((res: any) => {
       if (res?.code === 200) {
         const next = res.data || []
         setMarkets(next)
-        if (next[0]) selectMarket(next[0])
+        if (initial && next[0]) {
+          setSelected((current) => current || next[0])
+          setPrice((current) => current || next[0].price)
+        } else {
+          setSelected((current) => next.find((item: Market) => item.symbol === current?.symbol) || current)
+        }
       }
-    })
+    }).catch(() => messageApi.error('行情加载失败'))
+    loadMarkets(true)
+    const timer = window.setInterval(() => loadMarkets(), 5000)
+    loadBalances()
+    return () => window.clearInterval(timer)
   }, [])
   useEffect(() => {
     if (!selected) return
     const loadBook = () => orderBookApi({ symbol: selected.symbol }).then((res: any) => {
       if (res?.code === 200) setBook(res.data)
-    })
+    }).catch(() => messageApi.error('模拟订单簿加载失败'))
     loadBook()
     const timer = window.setInterval(loadBook, 1200)
     loadOrders()
     return () => window.clearInterval(timer)
-  }, [selected])
-  const submitOrder = () => {
+  }, [selected?.symbol, orderFilter])
+  const submitOrder = async () => {
     if (!selected || !amount || amount <= 0 || !price || price <= 0) {
       messageApi.warning('请输入下单数量')
       return
     }
-    createSpotOrderApi({ symbol: selected.symbol, side, orderType: 'limit', price, amount }).then((res: any) => {
-      if (res?.code !== 200) return messageApi.error(res?.msg || '下单失败')
+    setSubmitting(true)
+    try {
+      const res: any = await createSpotOrderApi({ symbol: selected.symbol, side, orderType: 'limit', price, amount })
+      if (res?.code !== 200) {
+        messageApi.error(res?.msg || '下单失败')
+        return
+      }
       setAmount(0)
       loadOrders()
-      messageApi.success(`${side === 'buy' ? '买入' : '卖出'}委托已提交`)
-    }).catch(() => messageApi.error('下单失败'))
+      loadBalances()
+      messageApi.success(`模拟${side === 'buy' ? '买入' : '卖出'}委托已提交，余额已冻结`)
+    } catch {
+      messageApi.error('下单失败')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  const cancelOrder = async (id: string) => {
+    try {
+      const res: any = await cancelSpotOrderApi(id)
+      if (res?.code !== 200) {
+        messageApi.error(res?.msg || '撤单失败')
+        return
+      }
+      messageApi.success('模拟委托已撤销，冻结余额已释放')
+      loadOrders()
+      loadBalances()
+    } catch {
+      messageApi.error('撤单失败')
+    }
   }
 
   const orderColumns = [
     { title: '方向', dataIndex: 'side', render: (value: string) => <span className={value === 'buy' ? 'buy-text' : 'sell-text'}>{value === 'buy' ? '买入' : '卖出'}</span> },
     { title: '价格', dataIndex: 'price', render: (value: number) => value.toLocaleString() },
     { title: '数量', dataIndex: 'amount' },
-    { title: '状态', dataIndex: 'status', render: (value: string) => <Tag color="blue">{value === 'open' ? '挂单中' : value}</Tag> },
-    { title: '操作', render: (_: unknown, row: Order) => <Button type="link" onClick={() => cancelSpotOrderApi(row.id).then(() => loadOrders())}>撤单</Button> },
+    { title: '状态', dataIndex: 'status', render: (value: string, row: Order) => <Tag color={row.source === 'sample' ? 'gold' : value === 'open' ? 'blue' : 'default'}>{row.source === 'sample' ? '展示样例' : value === 'open' ? '挂单中' : value === 'cancelled' ? '已撤销' : value}</Tag> },
+    { title: '类型', render: (_: unknown, row: Order) => <Tag color="gold">{row.source === 'sample' ? '演示样例' : '模拟委托'}</Tag> },
+    { title: '操作', render: (_: unknown, row: Order) => row.status === 'open' && row.source !== 'sample' ? <Button type="link" onClick={() => cancelOrder(row.id)}>撤单</Button> : '—' },
   ]
+  const bookRows = [...book.asks.slice().reverse(), ...book.bids]
+  const maxBookAmount = Math.max(...bookRows.map((row) => row.amount), 0.001)
+  const renderBookRow = (row: BookRow, type: 'ask' | 'bid') => {
+    const ratio = Math.max(8, (row.amount / maxBookAmount) * 100)
+    const tint = type === 'ask' ? 'rgba(227,62,84,.14)' : 'rgba(11,175,112,.14)'
+    return <div className="depth-row" key={`${type}-${row.price}`} style={{ background: `linear-gradient(to left, ${tint} ${ratio}%, transparent ${ratio}%)` }}>
+      <span className={type === 'ask' ? 'sell-text' : 'buy-text'}>{row.price.toLocaleString()}</span>
+      <span>{row.amount.toFixed(6)}</span>
+    </div>
+  }
 
   return (
     <div className="spot-page">
@@ -115,10 +169,10 @@ const SpotTrade: React.FC = () => {
       </div>
       <div className="spot-grid">
         <section className="chart-card"><div className="chart-head"><span>价格走势</span><span>15分钟 K 线</span></div><SpotChart symbol={selected?.symbol} /></section>
-        <section className="orderbook-card"><div className="section-title">订单簿 <small>模拟深度</small></div><div className="book-head"><span>价格(USDT)</span><span>数量</span></div><div className="book-rows">{book.asks.slice().reverse().map((row) => <div key={`a-${row.price}`}><span className="sell-text">{row.price.toLocaleString()}</span><span>{row.amount}</span></div>)}<div className="mid-price">{selected?.price?.toLocaleString() || '--'}</div>{book.bids.map((row) => <div key={`b-${row.price}`}><span className="buy-text">{row.price.toLocaleString()}</span><span>{row.amount}</span></div>)}</div></section>
-        <section className="form-card"><div className="section-title">下单 <small>余额由后端返回</small></div><div className="side-tabs"><button className={side === 'buy' ? 'active-buy' : ''} onClick={() => setSide('buy')}>买入</button><button className={side === 'sell' ? 'active-sell' : ''} onClick={() => setSide('sell')}>卖出</button></div><label>价格 (USDT)<InputNumber value={price} onChange={(value) => setPrice(value || 0)} controls={false} /></label><label>数量<InputNumber value={amount || null} onChange={(value) => setAmount(value || 0)} controls={false} placeholder="请输入数量" /></label><div className="amount-total">交易额 <span>{total.toFixed(2)} USDT</span></div><Button className="submit-order" type="primary" danger={side === 'sell'} onClick={submitOrder}>{side === 'buy' ? '买入' : '卖出'} {selected?.symbol.replace('USDT', '') || ''}</Button></section>
+        <section className="orderbook-card"><div className="section-title">订单簿 <small><i className="live-dot" />实时模拟深度</small></div><div className="book-head"><span>价格(USDT)</span><span>数量</span></div><div className="book-rows">{book.asks.slice().reverse().map((row) => renderBookRow(row, 'ask'))}<div className="mid-price">{(book.midPrice || selected?.price)?.toLocaleString() || '--'} <small>USDT</small></div>{book.bids.map((row) => renderBookRow(row, 'bid'))}</div></section>
+        <section className="form-card"><div className="section-title">下单 <small>模拟账户</small></div><div className="side-tabs"><button className={side === 'buy' ? 'active-buy' : ''} onClick={() => setSide('buy')}>买入</button><button className={side === 'sell' ? 'active-sell' : ''} onClick={() => setSide('sell')}>卖出</button></div><label>价格 (USDT)<InputNumber value={price} onChange={(value) => setPrice(value || 0)} controls={false} /></label><label>数量<InputNumber value={amount || null} onChange={(value) => setAmount(value || 0)} controls={false} placeholder="请输入数量" /></label><div className="amount-total">交易额 <span>{total.toFixed(2)} USDT</span></div><div className="balance-hint">可用 {availableBalance.toLocaleString(undefined, { maximumFractionDigits: 6 })} {side === 'buy' ? 'USDT' : baseAsset}</div><Button className="submit-order" type="primary" danger={side === 'sell'} loading={submitting} onClick={submitOrder}>{side === 'buy' ? '模拟买入' : '模拟卖出'} {baseAsset}</Button></section>
       </div>
-      <section className="orders-card"><div className="section-title">当前委托 <small>{orders.length} 条</small></div>{orders.length ? <Table size="small" rowKey="id" columns={orderColumns} dataSource={orders} pagination={false} /> : <div className="empty-orders">暂无当前委托<br /><small>提交限价单后会显示在这里</small></div>}</section>
+      <section className="orders-card"><div className="section-title"><span>{orderFilter === 'open' ? '当前委托' : '历史委托'} <small>{orders.length} 条 · 模拟</small></span><div className="order-filter"><button className={orderFilter === 'open' ? 'active' : ''} onClick={() => setOrderFilter('open')}>当前委托</button><button className={orderFilter === 'closed' ? 'active' : ''} onClick={() => setOrderFilter('closed')}>历史委托</button></div></div>{orders.length ? <Table size="small" rowKey="id" columns={orderColumns} dataSource={orders} pagination={{ pageSize: 8 }} /> : <div className="empty-orders">{orderFilter === 'open' ? '暂无当前委托' : '暂无历史委托'}<br /><small>下单和撤单仅改变演示账户数据，不会撮合真实交易</small></div>}</section>
     </div>
   )
 }

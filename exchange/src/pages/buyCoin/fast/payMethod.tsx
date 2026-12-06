@@ -1,9 +1,8 @@
-import React, { use, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Button, Row, Col, Tag, Checkbox, message } from 'antd'
 import { useNavigate } from 'react-router-dom';
 import { Flex, Radio, Card } from 'antd';
 import type { CheckboxGroupProps } from 'antd/es/checkbox';
-import CodeImg from '@/assets/img/code.jpg'
 import {
   RightOutlined,
   CheckCircleFilled,
@@ -35,18 +34,30 @@ const Index: React.FC = () => {
   const navigate = useNavigate();
 
   const [checked, setChecked] = useState(false);
+  const [payLoading, setPayLoading] = useState(false)
   const onChangeForm = (e) => {
     setChecked(e.target.checked)
   }
 
   const [order, setOrder] = useState(false)
+  const [orderLoading, setOrderLoading] = useState(false)
   const [paySuccess, setPaySuccess] = useState(false)
-  const orderHandler = () => {
-    orderApi({
-      id: payInfo.id,
-      pay_from: payType,
-      pay_with: 'chinaBank'
-    }).then(res => {
+  const orderHandler = async () => {
+    if (!payInfo?.id || !payType) {
+      messageApi.warning('请先选择支付方式')
+      return
+    }
+    if (!checked) {
+      messageApi.warning('请先确认委托单信息')
+      return
+    }
+    setOrderLoading(true)
+    try {
+      const res = await orderApi({
+        id: payInfo.id,
+        pay_from: payType,
+        pay_with: 'demo'
+      })
       if (res.code === 200) {
         messageApi.success('委托单下单成功,请尽快支付');
         setPayInfo({ ...payInfo, status: 'pending', pay_from: payType })
@@ -54,15 +65,17 @@ const Index: React.FC = () => {
       } else {
         messageApi.error(res.msg || '委托单下单失败，请重试')
       }
-    }).catch(() => {
+    } catch {
       messageApi.error('委托单下单失败，请重试')
-    })
+    } finally {
+      setOrderLoading(false)
+    }
   }
 
   const [socket, setSocket] = useState<WebSocket | null>(null);
 
   useEffect(() => {
-      if (order === true) {
+      if (order === true && payInfo?.status === 'pending') {
           createWs();
       } 
       // else if (socket) {
@@ -85,11 +98,13 @@ const Index: React.FC = () => {
       }
   
     const wsUrl = import.meta.env.VITE_WS_URL;
-    console.log(wsUrl,'???===wsUrl')
+    if (!wsUrl) {
+      messageApi.warning('支付状态推送未配置，可通过页面按钮完成演示支付')
+      return
+    }
     const newSocket = new WebSocket(`${wsUrl}/pay`);
 
     setSocket(newSocket);
-      setSocket(newSocket);
   
       newSocket.onopen = () => {
           const token = getAuthToken();
@@ -146,23 +161,27 @@ const Index: React.FC = () => {
   },[paySuccess])
 
 
-  const payHandler = () => {
-    // 调用支付接口
-    payhdApi({
-      id: payInfo.id,
-      pay_from: payType,
-      pay_with: 'chinaBank'
-    }).then(res => {
+  const payHandler = async () => {
+    if (!payInfo?.id || payLoading) return
+    setPayLoading(true)
+    try {
+      const res = await payhdApi({
+        id: payInfo.id,
+        pay_from: payType,
+        pay_with: 'chinaBank'
+      })
       if (res.code === 200) {
-        messageApi.success('模拟支付成功');
+        messageApi.success('演示支付成功')
+        setPayInfo({ ...payInfo, status: 'success' })
         setPaySuccess(true)
       } else {
         messageApi.error(res.msg || '模拟支付失败，请重试')
       }
-    }).catch(() => {
+    } catch {
       messageApi.error('模拟支付失败，请重试')
-    })
-    
+    } finally {
+      setPayLoading(false)
+    }
   }
 
   const jumptoPortal = () => {
@@ -174,12 +193,15 @@ const Index: React.FC = () => {
 
 
   const cancelHandler = () => {
+    if (!payInfo?.id) return
     cancelOrderApi({ id: payInfo.id }).then(res => {
       if (res.code === 200) {
         messageApi.success('取消支付')
         setPayInfo(res.data)
-      }
-    })
+        socket?.close(1000, '订单已取消')
+        setSocket(null)
+      } else messageApi.error(res.msg || '取消订单失败')
+    }).catch(() => messageApi.error('取消订单失败'))
   }
 
   const callBack = ()=>{
@@ -234,7 +256,7 @@ const Index: React.FC = () => {
             disabled={order} // 添加禁用条件
           />
           {
-            payType && (<>
+            payType && payInfo && (<>
               <h3>选择委托单</h3>
 
               <Row>
@@ -254,10 +276,10 @@ const Index: React.FC = () => {
                           onChange={onChangeForm}
                           checked={checked}
                           disabled={order} // 添加禁用条件
-                        ></Checkbox>
+                        >确认委托单信息</Checkbox>
                       </div>
                       
-                      <Button style={{ width: '100%' }} type='primary' disabled={order} onClick={orderHandler}>下&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;单</Button>
+                      <Button style={{ width: '100%' }} type='primary' loading={orderLoading} disabled={order} onClick={orderHandler}>下&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;单</Button>
                     </div>
                   </Card>
                 </Col>
@@ -316,7 +338,11 @@ const Index: React.FC = () => {
                 {
                   (payInfo.status === 'pending' || !payInfo.status) && (
                     <Col span={12}>
-                      <img src={CodeImg} alt="" style={{ width: '300px', height: '300px', cursor: 'pointer' }} onClick={payHandler} />
+                      <div className="demo-payment-card">
+                        <Tag color="gold">演示支付入口</Tag>
+                        <p>不会展示或调用真实收款码、银行账户或支付渠道。</p>
+                        <p>点击下方“我已支付”仅更新当前账号的演示订单和演示余额。</p>
+                      </div>
                     </Col>
                   )
                 }
@@ -324,14 +350,14 @@ const Index: React.FC = () => {
               </Row>
               {
                 (payInfo.status === 'pending' || !payInfo.status) && (
-                  <p style={{ color: '#ff2633' }}>作者注:此处的支付二维码为本人的微信号,服务端没有实现具体的支付二维码。左键单击二维码可以模仿支付功能。</p>
+                  <p style={{ color: '#a86b00' }}>仅用于本地演示，不会产生真实付款；请勿在此页面输入或转账。</p>
                 )
               }
 
               {
                 (payInfo.status === 'pending' || !payInfo.status) && (
                   <div className='paySureDom'>
-                    <Button type='primary'>我已支付</Button>
+                    <Button type='primary' loading={payLoading} onClick={payHandler}>我已支付</Button>
                     <Button type="link" style={{ color: '#000' }} onClick={cancelHandler}>取消支付</Button>
                   </div>
                 )

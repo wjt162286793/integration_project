@@ -41,7 +41,7 @@ const FileUploader: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState('');
   const [progress, setProgress] = useState(0);
-  const [uploadedBytes, setUploadedBytes] = useState(0);
+  const [, setUploadedBytes] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const currentFileRef = useRef<File | null>(null);
@@ -111,25 +111,35 @@ const FileUploader: React.FC = () => {
       });
   };
 
-  const downLoadHandler = (record: any) => {
+  const downLoadHandler = async (record: any) => {
     const tusId = record.tus_id || record.hash;
     const token = getAuthToken();
     if (!token) {
       message.error('登录状态已失效，请重新登录');
       return;
     }
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `${fileModeBase}/download/${encodeURIComponent(tusId)}`;
-    form.target = '_blank';
-    const tokenField = document.createElement('input');
-    tokenField.type = 'hidden';
-    tokenField.name = 'token';
-    tokenField.value = token;
-    form.appendChild(tokenField);
-    document.body.appendChild(form);
-    form.submit();
-    form.remove();
+    try {
+      const response = await fetch(
+        `${fileModeBase}/download/${encodeURIComponent(tusId)}`,
+        { headers: { authorization: `Bearer ${token}` } }
+      );
+      const contentType = response.headers.get('content-type') || '';
+      if (!response.ok || contentType.includes('application/json')) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result?.msg || '文件下载失败');
+      }
+
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = record.name || tusId;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      message.error(error?.message || '文件下载失败');
+    }
   };
 
   const deleteHandler = (record: any) => {
@@ -167,6 +177,10 @@ const FileUploader: React.FC = () => {
 
   // 选择文件
   const handleFileSelect = (file: File | null) => {
+    if (isUploading) {
+      message.info('请先暂停当前上传，再选择其他文件')
+      return
+    }
     if (!file) return;
     if (!validateFile(file)) return;
     currentFileRef.current = file;
@@ -219,9 +233,19 @@ const FileUploader: React.FC = () => {
 
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
+          try {
+            const response = JSON.parse(xhr.responseText)
+            if (response?.code !== 200) throw new Error(response?.msg || '分片上传失败')
+            resolve()
+          } catch (error: any) {
+            reject(new Error(error?.message || '分片上传响应无效'))
+          }
         } else {
-          reject(new Error(`分片上传失败 (${xhr.status})`));
+          let errorMessage = `分片上传失败 (${xhr.status})`
+          try {
+            errorMessage = JSON.parse(xhr.responseText)?.msg || errorMessage
+          } catch { /* Keep the HTTP status message for non-JSON responses. */ }
+          reject(new Error(errorMessage))
         }
       };
       xhr.onerror = () => reject(new Error('网络错误，分片上传失败'));

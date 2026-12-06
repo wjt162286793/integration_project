@@ -4,20 +4,31 @@ import BazaarCom from './bazaarComReal'
 import MainCom from './mainComReal'
 import OrderForm from './orderFormReal'
 import { ConfigProvider, theme } from 'antd';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { marketTickerApi } from '@/api';
 import { getUiPreferences, subscribeUiPreferences, themes } from '../../../../../shared/ui-runtime';
 import type { UiPreferences } from '../../../../../shared/ui-runtime';
 const Index: React.FC = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams()
+    const requestedAsset = (searchParams.get('type') || 'BTC').toUpperCase()
+    const symbol = requestedAsset.endsWith('USDT') ? requestedAsset : `${requestedAsset}USDT`
+    const asset = symbol.replace('USDT', '')
     const [uiPreferences, setUiPreferences] = useState<UiPreferences>(getUiPreferences);
     useEffect(() => subscribeUiPreferences(setUiPreferences), []);
     const [ticker, setTicker] = useState<any>(null);
     useEffect(() => {
-        marketTickerApi({ symbol: 'BTCUSDT', interval: '15m' }).then((res: any) => {
-            if (res?.code === 200) setTicker(res.data);
-        });
-    }, []);
+        let active = true
+        const load = () => marketTickerApi({ symbol, interval: '15m' }).then((res: any) => {
+            if (active && res?.code === 200) setTicker(res.data);
+        })
+        load()
+        const timer = window.setInterval(load, 5000)
+        return () => {
+            active = false
+            window.clearInterval(timer)
+        }
+    }, [symbol]);
 
     const backList = () => {
         navigate('/home/bazaar/currency')
@@ -27,13 +38,13 @@ const Index: React.FC = () => {
         <ConfigProvider theme={{ token: { colorPrimary: themes[uiPreferences.theme].color }, algorithm: theme.darkAlgorithm }}>
             <div className='tradingViewDom'>
                 <ul className='headerBox'>
-                    <li className='libox1'>BTC/USDT <span>10x</span></li>
+                    <li className='libox1'>{asset}/USDT <span>演示</span></li>
                     <li className='liBox2'>
                         <span>{ticker?.close ?? '--'}</span>
                         <span>{ticker ? `${ticker.change >= 0 ? '+' : ''}${ticker.change} (${ticker.changePct >= 0 ? '+' : ''}${ticker.changePct}%)` : '--'}</span>
                     </li>
                     <li className='liBox3'>
-                        <span>比特币 价格</span>
+                        <span>{asset} 价格</span>
                         <span className='priceSp'>${ticker?.close ?? '--'}</span>
                     </li>
                     <li className='liBox3'>
@@ -57,9 +68,9 @@ const Index: React.FC = () => {
                     </li>
                 </ul>
                 <div className='contextBox'>
-                    <BazaarCom></BazaarCom>
-                    <MainCom></MainCom>
-                    <OrderForm></OrderForm>
+                    <BazaarCom selectedSymbol={symbol}></BazaarCom>
+                    <MainCom symbol={symbol}></MainCom>
+                    <OrderForm symbol={symbol}></OrderForm>
                 </div>
             </div>
         </ConfigProvider>

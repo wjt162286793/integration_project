@@ -1,11 +1,28 @@
-import React, { useEffect, useLayoutEffect, useState,useContext } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, useContext } from 'react'
 import { Graph, Node, Point, Shape, Cell } from '@antv/x6'
+import { Selection } from '@antv/x6-plugin-selection'
+import { Clipboard } from '@antv/x6-plugin-clipboard'
+import { History } from '@antv/x6-plugin-history'
 import './index.less'
-import { Modal,Input, Button, Radio, message } from 'antd'
-import {cloneDeep} from 'lodash'
-import dataList from './data'
+import { Button, message } from 'antd'
 import { GlobalContext } from '@/global/context';
-export default function index(props) {
+import { modelDetailApi, saveModelApi } from '@/api'
+import GraphActionBar from '../GraphActionBar'
+import NodeConfigModal, { emptyNodeConfig, getNodeConfig, NodeConfig } from '../NodeConfigModal'
+import ModelNodePalette from '../ModelNodePalette'
+import { createGraphCellId } from '../graphUtils'
+
+const paletteItems = [
+    { key: 'org-node', label: '结构节点', description: '部门或成员', color: '#16a673' },
+]
+
+interface OrganizationProps {
+    id?: string
+    readOnly?: boolean
+    onGraphReady?: (graph: Graph | null) => void
+}
+
+export default function index(props: OrganizationProps) {
 
     
 
@@ -139,21 +156,23 @@ export default function index(props) {
             }, true
 
         )
-    }
+}
 
-    initFun()
-
-    const [graphEntity, setGraphEntity] = useState<Cell | null>(null)
+    const [graphEntity, setGraphEntity] = useState<Graph | null>(null)
+    const containerRef = useRef<HTMLDivElement>(null)
 
     const createGraph = () => {
+        if (!containerRef.current) return null
+        initFun()
         const graph = new Graph({
-            container: document.getElementById('container'),
+            container: containerRef.current,
             interacting: !props.readOnly,
             connecting: {
                 anchor: 'orth',
                 router: 'manhattan',
                 createEdge() {
                     return new Shape.Edge({
+                        id: createGraphCellId(),
                         attrs: {
                             line: {
                                 stroke: '#A2B1C3',
@@ -171,6 +190,10 @@ export default function index(props) {
             },
         })
         if (!props.readOnly) {
+            graph
+                .use(new Selection({ rubberband: true, showNodeSelectionBox: true }))
+                .use(new Clipboard())
+                .use(new History())
             graph.on("node:contextmenu",(event)=>{
                 event.e.stopPropagation()
                 setMenuVisible2(true)
@@ -196,6 +219,7 @@ export default function index(props) {
         }
 
         setGraphEntity(graph)
+        return graph
     }
 
 
@@ -205,32 +229,40 @@ export default function index(props) {
     const [menuVisible3, setMenuVisible3] = useState<boolean>(false)
     const [menuPosition, setMenuPosition] = useState<{ x: number, y: number } | null>(null)
     const [selectNode,setSelectNode] = useState<Cell | null>(null)
-    const [selectNodeData,setSelectNodeData] = useState(null)
     const [editVisible,setEditVisible] = useState<boolean>(false)
     const [modeId,setModeId] = useState<string | null>(null)
     const [selectEdge,setSelectEdge] = useState<Cell | null>(null)
+    const [newNodePosition, setNewNodePosition] = useState({ x: 120, y: 100 })
  
     useEffect(() => {
-        createGraph()
-    }, [])
+        const graph = createGraph()
+        props.onGraphReady?.(graph)
+        return () => {
+            props.onGraphReady?.(null)
+            graph?.dispose()
+        }
+    }, [props.onGraphReady])
 
 
     useLayoutEffect(()=>{
         setModeId(props.id)
-    })
+    }, [props.id])
 
 
     useEffect(()=>{
-       if(modeId){
-         console.log(modeId,'modeId有值')
-         if(graphEntity){
-            
-            drawerGraph()
-         }
-       }else{
-          console.log(modeId,'modeId无值')
-          clearGraph()
+       if (!graphEntity) return
+       if (!modeId) {
+          graphEntity.clearCells()
+          return
        }
+       let active = true
+       modelDetailApi('org', modeId).then((response: any) => {
+          if (response?.code !== 200) throw new Error(response?.msg || '组织模型加载失败')
+          if (active) graphEntity.fromJSON(response.data?.graph_json || { cells: [] })
+       }).catch((error: any) => {
+          if (active) message.error(error?.message || '组织模型加载失败')
+       })
+       return () => { active = false }
     },[modeId,graphEntity])
 
 
@@ -239,31 +271,30 @@ export default function index(props) {
     const female =
         'https://gw.alipayobjects.com/mdn/rms_43231b/afts/img/A*f6hhT75YjkIAAAAAAAAAAAAAARQnAQ'
 
-    const member = (
-        x: number,
-        y: number,
-        rank: string,
-        name: string,
-        image: string,
-    ) => {
-        console.log('新增',x,y)
+    const member = (x: number, y: number, nodeData: NodeConfig, image: string) => {
         setMenuVisible1(false)
-        return graphEntity.addNode({
-            x:x,
-            y:y,
+        return graphEntity?.addNode({
+            id: createGraphCellId(),
+            x,
+            y,
             shape: 'org-node',
+            data: nodeData,
             attrs: {
+                body: {
+                    fill: nodeData.color,
+                    stroke: nodeData.color,
+                },
                 avatar: {
                     opacity: 0.7,
                     'xlink:href': image,
                 },
                 rank: {
-                    text: rank,
+                    text: nodeData.customFields.department || '成员',
                     wordSpacing: '-5px',
                     letterSpacing: 0,
                 },
                 name: {
-                    text: name,
+                    text: nodeData.label,
                     fontSize: 13,
                     fontFamily: 'Arial',
                     letterSpacing: 0,
@@ -273,6 +304,7 @@ export default function index(props) {
     }
     const link = (source: Node, target: Node, vertices: Point.PointLike[]) => {
         return graphEntity.addEdge({
+            id: createGraphCellId(),
             vertices,
             source: {
                 cell: source,
@@ -285,11 +317,13 @@ export default function index(props) {
     }
 
     const graphContextMenuHandler = (event) => {
-        console.log(event, '???')
         event.preventDefault();
         setMenuVisible1(true)
-        let params = globalText.isSubAppFlag ? {x: event.clientX-272-200, y: event.clientY-76 } : {x: event.clientX-272, y: event.clientY-76 }
-        setMenuPosition(params);
+        const bounds = containerRef.current?.getBoundingClientRect()
+        setMenuPosition({
+            x: event.clientX - (bounds?.left || 0),
+            y: event.clientY - (bounds?.top || 0),
+        })
     }
 
     const closeMenuHandler1 = () => {
@@ -299,45 +333,55 @@ export default function index(props) {
         setMenuVisible2(false)
     }
 
-    const addNodeHandler = () => {
-        member(menuPosition?.x,menuPosition?.y,'职务','姓名',male)
-        
-        console.log(graphEntity,'???===')
+    const beginAddNode = (position?: { x: number; y: number }) => {
+        const index = graphEntity?.getNodes().length || 0
+        setSelectNode(null)
+        setNewNodePosition(position || { x: 100 + (index % 4) * 220, y: 90 + Math.floor(index / 4) * 100 })
+        setMenuVisible1(false)
+        setEditVisible(true)
+    }
+
+    const dropPaletteNode = (event: React.DragEvent<HTMLDivElement>) => {
+        event.preventDefault()
+        if (event.dataTransfer.getData('application/x-model-node') !== 'org-node' || !graphEntity) return
+        const position = graphEntity.clientToLocal(event.clientX, event.clientY)
+        beginAddNode({ x: position.x, y: position.y })
     }
     
-    const getInfo = ()=>{
-        const dataJson = graphEntity.toJSON();
-        console.log(dataJson,'dataJson===')
-        setMenuVisible1(false)
+    const getInfo = async ()=>{
+        if (!graphEntity || !modeId) {
+            message.error('模型尚未创建，请返回模型库重新打开')
+            return
+        }
+        try {
+            const response: any = await saveModelApi('org', { id: modeId, graph_json: graphEntity.toJSON() })
+            if (response?.code !== 200) throw new Error(response?.msg || '模型保存失败')
+            setMenuVisible1(false)
+            message.success('组织架构图已保存')
+        } catch (error: any) {
+            message.error(error?.message || '模型保存失败')
+        }
     }
 
     const openEditHandler = ()=>{
          setEditVisible(true)
          setMenuVisible2(false)
-         console.log(selectNode,'打开编辑')
-         setSelectNodeData({
-            ...selectNode?.attrs,
-            status: selectNode?.getData()?.status || 'default',
-            color: selectNode?.getData()?.color || selectNode?.attr('body/stroke') || '#5F95FF',
-         })
     }
 
-    const changeInput = (event,prop) =>{
-        console.log(selectNodeData,event.target.value,prop,'??')
-        const newAttrs = cloneDeep(selectNodeData)
-        newAttrs[prop].text = event.target.value
-        setSelectNodeData(newAttrs)
-
-    }
-    const handleModalOk = ()=>{
-         if (!selectNodeData?.name?.text?.trim()) {
-            message.warning('节点名称不能为空')
-            return
-         }
-         setEditVisible(false)
-         const { status, color, ...attrs } = selectNodeData || {}
-         selectNode?.setAttrs({ ...attrs, body: { ...attrs.body, stroke: color, fill: color } })
-         selectNode?.setData({ ...selectNode?.getData(), status, color })
+    const saveNode = (nodeData: NodeConfig) => {
+        if (selectNode?.isNode()) {
+            const rank = nodeData.customFields.department || '成员'
+            selectNode.setAttrs({
+                body: { fill: nodeData.color, stroke: nodeData.color },
+                name: { text: nodeData.label },
+                rank: { text: rank },
+            })
+            selectNode.setData({ ...selectNode.getData(), ...nodeData })
+        } else {
+            member(newNodePosition.x, newNodePosition.y, nodeData, male)
+        }
+        setEditVisible(false)
+        setSelectNode(null)
     }
 
     const clearGraph = ()=>{
@@ -357,60 +401,18 @@ export default function index(props) {
         setMenuVisible3(false)
     }
 
-const drawerGraph = () => {
-    const dataInfo = dataList.find(item => item.name === modeId);
-    console.log(dataInfo, '数据信息');
-    const cells = [];
-    graphEntity.clearCells();
- 
-    // 存储所有创建的节点，以便后续创建边时使用
-    const nodeMap = new Map();
- 
-    // 创建节点
-    dataInfo?.data.forEach(item => {
-        if (item.shape === 'org-node') {
-            let nodeItem = member(
-                item.position?.x,
-                item.position?.y,
-                item.attrs.rank?.text,
-                item.attrs.name?.text,
-                item.attrs.avatar['xlink:href']
-            );
-            nodeMap.set(item.id, nodeItem); // 将节点存储到 Map 中
-            cells.push(nodeItem);
-        }
-    });
- 
-    // 创建边
-    dataInfo?.data.forEach(item => {
-        if (item.shape === 'edge') {
-            const sourceNode = nodeMap.get(item.source.cell);
-            const targetNode = nodeMap.get(item.target.cell);
- 
-            if (sourceNode && targetNode) {
-                const edge = graphEntity.addEdge({
-                    source: {
-                        cell: sourceNode,
-                        port: item.source.port
-                    },
-                    target: {
-                        cell: targetNode,
-                        port: item.target.port
-                    },
-                    attrs: item.attrs,
-                    zIndex: item.zIndex,
-                    id: item.id
-                });
-                cells.push(edge);
-            }
-        }
-    });
-};
-
 const globalText = useContext(GlobalContext)
     return (
         <>
-        <div id='container' className={globalText?.isSubAppFlag?'container_subApp':'container'} onContextMenu={props.readOnly ? undefined : graphContextMenuHandler}>
+        <div className={`organization-editor ${globalText?.isSubAppFlag ? 'container_subApp' : 'container'}`}>
+        {!props.readOnly && <ModelNodePalette items={paletteItems} />}
+        <div
+            ref={containerRef}
+            className="organization-canvas"
+            onContextMenu={props.readOnly ? undefined : graphContextMenuHandler}
+            onDragOver={props.readOnly ? undefined : (event) => event.preventDefault()}
+            onDrop={props.readOnly ? undefined : dropPaletteNode}
+        />
             {!props.readOnly && menuVisible1 && (
                 <ul
                     className='menu'
@@ -421,7 +423,7 @@ const globalText = useContext(GlobalContext)
 
                     }}
                 >
-                    <li onClick={addNodeHandler}>
+                    <li onClick={() => beginAddNode(menuPosition || undefined)}>
                         新增成员
                     </li>
                     <li onClick={clearGraph}>
@@ -474,46 +476,30 @@ const globalText = useContext(GlobalContext)
                     </li>
                 </ul>
             )}
+        <GraphActionBar
+            graph={graphEntity}
+            onSave={getInfo}
+            readOnly={props.readOnly}
+            modelType="organization"
+            extraAction={!props.readOnly && <Button type="primary" size="small" onClick={() => beginAddNode()}>新增节点</Button>}
+        />
+        {!props.readOnly && <NodeConfigModal
+            open={editVisible}
+            title={selectNode ? '编辑节点' : '新增结构节点'}
+            initialValue={selectNode
+                ? {
+                    ...getNodeConfig(selectNode),
+                    label: getNodeConfig(selectNode).label || String(selectNode.attr('name/text') || ''),
+                    customFields: {
+                        department: String(selectNode.attr('rank/text') || '成员'),
+                        ...getNodeConfig(selectNode).customFields,
+                    },
+                }
+                : { ...emptyNodeConfig(), label: '新增节点', customFields: { department: '成员' } }}
+            onCancel={() => { setEditVisible(false); setSelectNode(null); }}
+            onSave={saveNode}
+        />}
         </div>
-              {!props.readOnly && <Modal
-        title="节点信息编辑"
-        open={editVisible}
-        closable={false}
-        footer={[
-          <Button key="submit" type="primary" onClick={handleModalOk}>
-            保存
-          </Button>
-        ]}
-
-      >
-        <div>
-<div className="org-node-field">
-                <label>部门</label><Input placeholder="请输入部门" value={selectNodeData?.rank?.text} onChange={(event)=>changeInput(event,'rank')}/>
-            </div>
-            <div className="org-node-field">
-                <label>姓名 <span>*</span></label><Input required placeholder="请输入姓名" value={selectNodeData?.name?.text || '新增节点'} onChange={(event)=>changeInput(event,'name')}/>
-            </div>
-            <div className="org-node-field">
-                <label>状态</label>
-                <Radio.Group
-                    optionType="button"
-                    buttonStyle="solid"
-                    value={selectNodeData?.status || 'default'}
-                    options={[
-                        { value: 'default', label: '未开始' },
-                        { value: 'running', label: '进行中' },
-                        { value: 'success', label: '已完成' },
-                        { value: 'failed', label: '异常' },
-                    ]}
-                    onChange={(event) => setSelectNodeData({ ...selectNodeData, status: event.target.value })}
-                />
-            </div>
-            <div className="org-node-field">
-                <label>节点颜色</label>
-                <div className="org-color-picker"><Input type="color" value={selectNodeData?.color || '#5F95FF'} onChange={(event) => setSelectNodeData({ ...selectNodeData, color: event.target.value })}/><span>{selectNodeData?.color || '#5F95FF'}</span></div>
-            </div>
-        </div>
-      </Modal>}
         </>
 
 

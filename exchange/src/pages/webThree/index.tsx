@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, message, Table, Card } from 'antd'
+import { Alert, Button, message, Table, Card } from 'antd'
 import { ethers} from 'ethers';
 import { addressTokeyList, waterMap } from './data'
 import { CopyOutlined,RedoOutlined } from '@ant-design/icons';
@@ -159,7 +159,7 @@ const Index: React.FC = () => {
 
   //连接钱包
   const connectWalletHandler = async () => {
-    if (rawWindow.ethereum || (isSubAppFlag && rawWindow)) {
+    if (rawWindow.ethereum) {
       try {
         console.log(ethers,'??===ether')
         const provider = new ethers.BrowserProvider(rawWindow.ethereum);
@@ -173,9 +173,10 @@ const Index: React.FC = () => {
         getTestAccount()
       } catch (error) {
         console.error(error);
+        messageApi.error('连接钱包失败，请检查钱包扩展和网络')
       }
     } else {
-      alert('请安装MetaMask!');
+      messageApi.warning('请先安装或启用 MetaMask')
     }
 
 
@@ -224,6 +225,7 @@ const Index: React.FC = () => {
 
     } catch (error) {
       console.error('获取账户信息失败:', error);
+      messageApi.error('本地 Hardhat 节点不可用，请先启动 http://127.0.0.1:8545')
 
     }
   };
@@ -239,6 +241,10 @@ const Index: React.FC = () => {
   //个人账户获取以太币
   const sendToMe = async () => {
     try {
+      if (!account) {
+        messageApi.warning('请先连接钱包')
+        return
+      }
       let privateKey = null
       let addressItem = waterMap
       if (addressItem) {
@@ -278,7 +284,7 @@ const Index: React.FC = () => {
 
     } catch (error) {
       console.error('转账失败:', error);
-      messageApi.error('转账失败: ' + error.message);
+      messageApi.error('本地测试币转账失败，请确认 Hardhat 节点已启动');
     }
   };
 
@@ -322,8 +328,7 @@ const Index: React.FC = () => {
 
   //复制
   const copyHandler = (text) => {
-    navigator.clipboard.writeText(text);
-    messageApi.success('复制成功');
+    navigator.clipboard.writeText(text).then(() => messageApi.success('复制成功')).catch(() => messageApi.error('复制失败，请检查浏览器剪贴板权限'));
   }
 
 const buyHandler = async (row, item) => {
@@ -341,6 +346,11 @@ const buyHandler = async (row, item) => {
     // 2. 使用MetaMask提供的Provider（关键修复）
    const provider = new ethers.BrowserProvider(rawWindow.ethereum);
     await provider.send('eth_requestAccounts', []);
+    const network = await provider.getNetwork()
+    if (network.chainId !== 31337n) {
+      messageApi.error('为防止真实资产转账，商品购买仅允许连接本地 Hardhat 测试网络 (31337)')
+      return
+    }
 
     // 3. 获取MetaMask签名者（确保使用用户钱包账户）
         const signer = await provider.getSigner();
@@ -495,6 +505,7 @@ const getHistoryList = async () => {
 
   } catch (error) {
     console.error('获取交易历史失败:', error);
+    messageApi.error('读取钱包交易历史失败，请检查钱包网络')
   } finally {
   }
 };
@@ -509,6 +520,13 @@ const getHistoryList = async () => {
       {
         contextHolder
       }
+      <Alert
+        type="warning"
+        showIcon
+        message="Web3 开发链模式"
+        description="商品购买会由钱包签名并广播交易；获取测试币只连接本地 Hardhat (127.0.0.1:8545)。请勿在主网或持有真实资产的钱包中操作。"
+        style={{ marginTop: 16 }}
+      />
       {
         !isConnected && (<div className="notWallet">
           <Button type='primary' className='concentBtn' onClick={connectWalletHandler}>连接钱包</Button>
@@ -558,22 +576,12 @@ const getHistoryList = async () => {
 
 
 
-          {
-            (testAccount && testAccount.length > 0) && (
-              <Card title="商家账号"  extra={<a onClick={getTestAccount}>刷新</a>} style={{ maxHeight: '500px', overflow: 'auto', marginTop: '24px' }}>
-                <Table columns={columns1} dataSource={testAccount} rowKey="address" pagination={false}></Table>
-              </Card>
-
-            )
-          }
-           {
-            (transactionHistory && transactionHistory.length > 0) && (
-              <Card title="交易历史"  extra={<a onClick={getHistoryList}>刷新</a>} >
-                <Table scroll={{ x: 'max-content' }} style={{ marginTop: '24px' }} columns={columns2} dataSource={transactionHistory} rowKey="hash" pagination={false}></Table>
-              </Card>
-
-            )
-          }
+          <Card title="本地开发商家账号" extra={<a onClick={getTestAccount}>刷新</a>} style={{ maxHeight: '500px', overflow: 'auto', marginTop: '24px' }}>
+            <Table columns={columns1} dataSource={testAccount} rowKey="address" pagination={false} locale={{ emptyText: '本地 Hardhat 未运行，启动后刷新即可查看演示商家' }} />
+          </Card>
+          <Card title="钱包交易历史" extra={<a onClick={getHistoryList}>刷新</a>} style={{ marginTop: 24 }}>
+            <Table scroll={{ x: 'max-content' }} columns={columns2} dataSource={transactionHistory} rowKey="hash" pagination={{ pageSize: 8 }} locale={{ emptyText: isConnected ? '该钱包暂时没有可显示的交易' : '连接钱包后加载交易历史' }} />
+          </Card>
   
         </div>
 
