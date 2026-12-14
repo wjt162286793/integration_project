@@ -11,7 +11,7 @@ import { LockOutlined, UserOutlined, IdcardOutlined } from "@ant-design/icons";
 import { useNavigate } from 'react-router-dom'
 import './index.less'
 import { GlobalContext } from '@/global/context';
-import { getUserInfoApi, loginApi, registerApi } from '@/api'
+import { getUserInfoApi, initializeDefaultAssetsApi, loginApi, registerApi } from '@/api'
 import { getAuthToken, setAuthToken } from '../../../../shared/auth-runtime'
  
 const { Title } = Typography;
@@ -55,6 +55,14 @@ const LoginPage: React.FC = () => {
       }
 
       setAuthToken(result.data.token)
+      if (isRegister) {
+        try {
+          const initialized = await initializeDefaultAssetsApi() as any
+          if (initialized?.code !== 200) messageApi.warning('账号已创建，但默认资产初始化未完成')
+        } catch {
+          messageApi.warning('账号已创建，但默认资产初始化失败，可稍后重试')
+        }
+      }
       messageApi.success(isRegister ? '注册成功，已为你登录' : '登录成功')
       navigate('/dashBoard')
     } catch {

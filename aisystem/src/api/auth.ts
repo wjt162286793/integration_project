@@ -32,6 +32,12 @@ export const registerApi = (data: {
     data,
   }) as unknown as Promise<AuthResponse>
 
+export const initializeDefaultAssetsApi = () =>
+  request({
+    url: '/bigdata/assets/initialize-defaults',
+    method: 'post',
+  }) as unknown as Promise<{ code: number; msg?: string }>
+
 export const getUserInfoApi = (): Promise<AuthResponse> =>
   request({
     url: '/auth/userInfo',

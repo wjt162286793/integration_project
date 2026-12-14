@@ -32,6 +32,11 @@ export const getUserInfoApi = () => {
     })
 }
 
+export const initializeDefaultAssetsApi = () =>
+    request({ url: `${bigdata}/assets/initialize-defaults`, method: 'post' })
+
+export const logoutApi = () => request({ url: '/auth/logout', method: 'post' })
+
 export const fileListApi = (_data?: any) => {
     return request({
         url: fileList,

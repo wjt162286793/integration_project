@@ -51,3 +51,17 @@ export const reqUserInfoApi = (): Promise<ApiResponse> => {
         method:'GET'
     }) as unknown as Promise<ApiResponse>
 }
+
+export const initializeDefaultAssetsApi = (): Promise<ApiResponse<{ copied: Record<string, number> }>> => {
+    return request({
+        url: `${api_url}/bigdata/assets/initialize-defaults`,
+        method: 'POST',
+    }) as unknown as Promise<ApiResponse<{ copied: Record<string, number> }>>
+}
+
+export const logoutApi = (): Promise<ApiResponse> => {
+    return request({
+        url: `${api_url}/auth/logout`,
+        method: 'POST',
+    }) as unknown as Promise<ApiResponse>
+}

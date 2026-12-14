@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import type { UiSubAppNavigationItem } from '../../../shared/ui-runtime'
 import { clearAuthToken } from '../../../shared/auth-runtime'
+import { logoutApi } from '@/api'
 
 const menuList: UiSubAppNavigationItem[] = [
     { name: '买币', path: 'buyCoin', key: 'buyCoin' },
@@ -66,19 +67,23 @@ const Index: React.FC<{
         showModal()
     }
 
-    const toOutLogin = () => {
-
-        disPatch({
-            type: 'setUserInfo', data: {
-                name: '',
-                token: '',
-                user_id: ''
-            }
-        })
-        clearAuthToken()
-
-        messageApi.success('退出登录');
-
+    const toOutLogin = async () => {
+        try {
+            const response: any = await logoutApi()
+            if (response?.code !== 200) messageApi.warning('服务端未能确认会话撤销')
+        } catch {
+            messageApi.warning('已退出当前页面，但服务端未能确认会话撤销')
+        } finally {
+            disPatch({
+                type: 'setUserInfo', data: {
+                    name: '',
+                    token: '',
+                    user_id: ''
+                }
+            })
+            clearAuthToken()
+            messageApi.success('退出登录')
+        }
     }
 
     return (

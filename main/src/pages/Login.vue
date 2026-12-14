@@ -171,7 +171,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { loginApi, registerApi } from '@/api'
+import { initializeDefaultAssetsApi, loginApi, registerApi } from '@/api'
 import { userStore } from '@/store'
 import { getUiPreferences, setUiPreferences, themes } from '@/ui-preferences'
 import type { UiLocale, UiTheme } from '@/ui-preferences'
@@ -266,6 +266,16 @@ const handleLogin = async () => {
 
     userStore().setUser(response.data)
     setAuthToken(response.data.token)
+    if (isRegister.value) {
+      try {
+        const initialized = await initializeDefaultAssetsApi()
+        if (initialized.code !== 200) {
+          ElMessage.warning('账号已创建，但默认资产初始化未完成')
+        }
+      } catch {
+        ElMessage.warning('账号已创建，但默认资产初始化失败，可稍后重试')
+      }
+    }
     ElMessage.success(isRegister.value ? '注册成功，已为你登录' : '登录成功')
     await router.push('/portal')
   } catch {

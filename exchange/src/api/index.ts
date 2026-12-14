@@ -40,6 +40,9 @@ export const registerApi = (data: { account: string; password: string; displayNa
     })
 }
 
+export const initializeDefaultAssetsApi = () =>
+    request({ url: '/bigdata/assets/initialize-defaults', method: 'post' })
+
 export const getInfoApi = (params?: any) => {
     return request({
         url: getInfo,
@@ -47,6 +50,8 @@ export const getInfoApi = (params?: any) => {
         params
     })
 }
+
+export const logoutApi = () => request({ url: '/auth/logout', method: 'post' })
 
 export const createBuyApi = (data: any) => {
     return request({

@@ -4,7 +4,7 @@ import { Menu,Button } from 'antd';
 import { menuListType } from './type';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { clearAuthToken, getAuthToken } from '../../../../shared/auth-runtime'
-import { getUserInfoApi } from '@/api'
+import { getUserInfoApi, logoutApi } from '@/api'
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -73,9 +73,15 @@ export default function Dashboard() {
 
   const isSubAppFlag = window.__POWERED_BY_WUJIE__
 
-  const logoutHandler = () => {
-    clearAuthToken()
-    navigate('/login')
+  const logoutHandler = async () => {
+    try {
+      await logoutApi()
+    } catch {
+      // Clear the local shared session even when the API is unavailable.
+    } finally {
+      clearAuthToken()
+      navigate('/login')
+    }
   }
   // 
   useEffect(() => {

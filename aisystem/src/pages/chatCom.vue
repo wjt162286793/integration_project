@@ -2,6 +2,7 @@
   <div class="mainDom">
     <div style="height: 60px" v-if="!isSubApp"></div>
     <div class="chatDom" id="chatDom">
+      <div v-if="errorMessage" class="streamError">{{ errorMessage }}</div>
       <div v-for="(chatItem, chatIndex) in msgList" :key="chatIndex">
         <!--用户 -->
         <div
@@ -33,7 +34,7 @@
           v-html="renderMdText(text)"
           v-if="text.length > 0"
         ></div>
-        <div class="loadingText">思考中...</div>
+          <div class="loadingText">{{ errorMessage || "思考中..." }}</div>
       </div>
     </div>
     <div class="searchBox">
@@ -78,7 +79,7 @@ const message: Ref<string> = ref("");
 const text: Ref<string> = ref("");
 
 const markdownRender = new MarkdownIt({
-  html: true,
+  html: false,
   linkify: true,
   typographer: true,
 })
@@ -100,6 +101,9 @@ const msgList: Ref<MsgItem[]> = ref([
 
 const loading: Ref<boolean> = ref(false);
 const newAiContext: Ref<string> = ref("");
+const errorMessage: Ref<string> = ref("");
+const streamController: Ref<AbortController | null> = ref(null);
+const streamFinished = ref(false);
 
 
 const api_url = '/aisystemApi'
@@ -107,7 +111,6 @@ const api_url = '/aisystemApi'
 
 // 判断当前环境
 const env_mode = import.meta.env.MODE;
-console.log(env_mode, 'env_mode的值');
 
 // 检查是否在无界微前端环境中
 const isProxy = window.location.pathname.startsWith('/aisystem-sub-api');
@@ -133,20 +136,41 @@ if (isProxy) {
 }
 
 
+const finishStream = () => {
+  if (streamFinished.value) return;
+  streamFinished.value = true;
+  loading.value = false;
+  streamController.value = null;
+  newAiContext.value = text.value;
+  text.value = "";
+  if (newAiContext.value) {
+    msgList.value.push({
+      type: "ai",
+      content: newAiContext.value,
+    });
+  }
+};
+
 const sendMsg = () => {
-  message.value = msg.value;
+  message.value = msg.value.trim();
+  if (!message.value || loading.value) return;
+  const token = getAuthToken();
+  if (!token) {
+    errorMessage.value = "请先登录后再发送消息";
+    return;
+  }
+  errorMessage.value = "";
   msgList.value.push({
     type: "user",
     content: message.value,
   });
   msg.value = "";
   loading.value = true;
+  streamFinished.value = false;
+  text.value = "";
+  const controller = new AbortController();
+  streamController.value = controller;
   async function postStream() {
-    const token = getAuthToken()
-    if (!token) {
-      loading.value = false
-      return
-    }
     const response = await fetch(`${baseURL}/aisys`, {
       method: "POST",
       headers: {
@@ -154,12 +178,11 @@ const sendMsg = () => {
         Accept: "text/event-stream", // 明确告知我们需要SSE
         Authorization: `Bearer ${token}`,
       },
-
       body: JSON.stringify({ message: message.value }),
+      signal: controller.signal,
     });
 
     if (!response.ok || !response.body) {
-      loading.value = false;
       throw new Error("Network response was not ok");
     }
 
@@ -167,64 +190,72 @@ const sendMsg = () => {
       .pipeThrough(new TextDecoderStream())
       .getReader();
 
-    try {
-      while (loading.value) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        // 处理SSE格式数据
-        value.split("\n\n").forEach((chunk) => {
-          if (chunk.includes("Stream-Started")) {
-            //开始
-            loading.value = true;
-            text.value = "";
-            newAiContext.value = "";
-          } else if (chunk.startsWith("data: ")) {
-            //填充
-            try {
-              const data = JSON.parse(chunk.substring(6));
-              console.log("Stream data:", data);
-              text.value += data.content;
-              // 自动滚动到底部
-              nextTick(() => {
-                const chatDom = document.getElementById("chatDom");
-                if (chatDom) {
-                  chatDom.scrollTop = chatDom.scrollHeight;
-                }
-              });
-            } catch (e) {
-              loading.value = false;
-            }
-          } else if (chunk.includes("Stream-Completed")) {
-            //结束
-            console.log("结束的标志");
-            loading.value = false;
-            newAiContext.value = text.value;
-            text.value = "";
-            msgList.value.push({
-              type: "ai",
-              content: newAiContext.value,
-            });
-          }
+    let buffer = "";
+    const processFrame = (frame: string) => {
+      let eventName = "message";
+      const data: string[] = [];
+      for (const line of frame.split(/\r?\n/)) {
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^\s/, ""));
+      }
+      const payload = data.join("\n");
+      if (eventName === "connected") {
+        text.value = "";
+        newAiContext.value = "";
+        return;
+      }
+      if (eventName === "error") {
+        let detail = "AI服务暂时不可用，请稍后重试";
+        try {
+          detail = JSON.parse(payload).error || detail;
+        } catch {
+          // Keep the generic message for malformed server events.
+        }
+        throw new Error(detail);
+      }
+      if (eventName === "end") {
+        finishStream();
+        return;
+      }
+      if (!payload) return;
+      const parsed = JSON.parse(payload);
+      if (typeof parsed.content === "string") {
+        text.value += parsed.content;
+        nextTick(() => {
+          const chatDom = document.getElementById("chatDom");
+          if (chatDom) chatDom.scrollTop = chatDom.scrollHeight;
         });
       }
+    };
+
+    try {
+      while (!streamFinished.value) {
+        const { done, value } = await reader.read();
+        if (done) {
+          if (buffer.trim()) processFrame(buffer);
+          break;
+        }
+        buffer += value;
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) processFrame(frame);
+      }
+      if (!streamFinished.value) throw new Error("AI流连接意外结束");
     } finally {
-      loading.value = false;
       reader.releaseLock();
     }
   }
 
-  postStream().catch(console.error);
+  postStream().catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === "AbortError") return;
+    errorMessage.value = error instanceof Error ? error.message : "AI请求失败，请稍后重试";
+    finishStream();
+  });
 };
 
 const stopSend = () => {
-  loading.value = false;
-  newAiContext.value = text.value;
-  text.value = "";
-  msgList.value.push({
-    type: "ai",
-    content: newAiContext.value,
-  });
+  streamController.value?.abort();
+  finishStream();
 };
 const renderMdText = (text) => {
   return markdownRender.render(text);
@@ -239,13 +270,14 @@ const renderMdText = (text) => {
   flex-direction: column;
 }
 .chatDom {
-  width: 1000px;
+  width: min(1000px, calc(100% - 32px));
   margin: 32px auto;
-  height: 700px;
+  height: min(700px, calc(100vh - 260px));
+  min-height: 260px;
   overflow: auto;
 }
 .searchBox {
-  width: 1000px;
+  width: min(1000px, calc(100% - 32px));
   margin: auto;
     border: 1px solid color-mix(in srgb, var(--app-primary) 35%, white);
   border-radius: 8px;
@@ -317,6 +349,11 @@ const renderMdText = (text) => {
     padding: 4px 8px;
     background: #eee;
   }
+}
+.streamError {
+  margin-bottom: 12px;
+  color: #b42318;
+  text-align: center;
 }
 .chatItem_user {
   justify-content: flex-end;

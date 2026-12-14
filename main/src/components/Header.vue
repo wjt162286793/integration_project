@@ -61,8 +61,8 @@
     </button>
 
     <div class="topbar-user">
-      <span class="topbar-avatar">A</span>
-      <span class="topbar-user-name">管理员</span>
+      <span class="topbar-avatar">{{ avatarLabel }}</span>
+      <span class="topbar-user-name">{{ userLabel }}</span>
     </div>
     <button class="topbar-logout" type="button" @click="logout">退出登录</button>
   </header>
@@ -70,6 +70,10 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { ElMessage } from 'element-plus'
+import { logoutApi } from '@/api'
+import { userStore } from '@/store'
 import { clearAuthToken } from '../../../shared/auth-runtime'
 import { navigateSubApp, subAppNavigation } from '@/subapp-navigation'
 
@@ -80,6 +84,9 @@ defineProps<{
 }>()
 
 const router = useRouter()
+const currentUser = computed(() => userStore().user)
+const userLabel = computed(() => currentUser.value?.displayName || currentUser.value?.account || '已登录用户')
+const avatarLabel = computed(() => userLabel.value.slice(0, 1).toUpperCase())
 
 const goToConsole = () => {
   router.push({ name: 'console' })
@@ -89,9 +96,18 @@ const goToSettings = () => {
   router.push({ name: 'settings' })
 }
 
-const logout = () => {
-  clearAuthToken()
-  router.replace('/login')
+const logout = async () => {
+  try {
+    const response = await logoutApi()
+    if (response.code !== 200) {
+      ElMessage.warning('服务端未能确认会话撤销')
+    }
+  } catch {
+    ElMessage.warning('已退出当前页面，但服务端未能确认会话撤销')
+  } finally {
+    clearAuthToken()
+    await router.replace('/login')
+  }
 }
 </script>
 

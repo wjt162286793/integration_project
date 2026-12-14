@@ -9,7 +9,7 @@ import './index.less'
 import { useAppDispatch, useAppSelector } from '../../store/hooks'
 
 
-import { getInfoApi, loginApi, registerApi } from '@/api'
+import { getInfoApi, initializeDefaultAssetsApi, loginApi, registerApi } from '@/api'
 import { getAuthToken, setAuthToken } from '../../../../shared/auth-runtime'
 
 type FieldType = {
@@ -98,6 +98,14 @@ const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
             }
             setAuthToken(response.data.token)
             disPatch({ type: 'setUserInfo', data: response.data })
+            if (isRegister) {
+                try {
+                    const initialized: any = await initializeDefaultAssetsApi()
+                    if (initialized?.code !== 200) messageApi.warning('账号已创建，但默认资产初始化未完成')
+                } catch {
+                    messageApi.warning('账号已创建，但默认资产初始化失败，可稍后重试')
+                }
+            }
             messageApi.success(isRegister ? '注册成功，已为你登录' : '登录成功')
             handleCancel()
         } catch {
