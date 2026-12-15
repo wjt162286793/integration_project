@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Card, List, Spin, message, Typography, Divider, Empty } from 'antd';
-import { WalletOutlined, TransactionOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Card, List, message, Typography, Divider, Empty } from 'antd';
+import { WalletOutlined, UserOutlined } from '@ant-design/icons';
 import './index.less';
 
 // 模拟交易数据类型定义

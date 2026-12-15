@@ -1,37 +1,40 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Card, Col, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Statistic, Table, Tag, message } from 'antd'
 import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons'
-import { assetListApi, createAssetApi, removeAssetApi, updateAssetApi } from '@/api'
+import { importAssetsApi, assetListApi, createAssetApi, removeAssetApi, updateAssetApi } from '@/api'
 import './index.less'
 
-type AssetRecord = { id: string; name: string; price: number; source: string; tags: string[]; status: string; type: string; category: string; level: number; liable_name: string; create_time: string; update_time: string; description: string; demo?: boolean }
+import type { AssetRecord } from '@/api'
 
 const emptyAsset: Omit<AssetRecord, 'id' | 'create_time' | 'update_time'> = { name: '', price: 0, source: '', tags: [], status: '应用中', type: '数据资产', category: '数据集', level: 1, liable_name: '', description: '' }
 
-const readImportFile = async (file: File): Promise<Record<string, any>[]> => {
+const readImportFile = async (file: File): Promise<Record<string, unknown>[]> => {
   const text = await file.text()
   if (file.name.toLowerCase().endsWith('.json')) {
     const parsed = JSON.parse(text)
     if (!Array.isArray(parsed)) throw new Error('JSON 文件内容必须是数组')
     return parsed
   }
-  const rows = text.split(/\r?\n/).filter(Boolean)
-  if (rows.length < 2) throw new Error('CSV 文件至少需要表头和一行数据')
-  const parseLine = (line: string) => {
-    const result: string[] = []
-    let value = '', quoted = false
-    for (let i = 0; i < line.length; i += 1) {
-      const char = line[i]
-      if (char === '"' && line[i + 1] === '"' && quoted) { value += '"'; i += 1 }
-      else if (char === '"') quoted = !quoted
-      else if (char === ',' && !quoted) { result.push(value.trim()); value = '' }
-      else value += char
-    }
-    result.push(value.trim())
-    return result
+  const rows: string[][] = []
+  let row: string[] = [], field = '', quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch === '"' && quoted && text[i + 1] === '"') { field += '"'; i++ }
+    else if (ch === '"') quoted = !quoted
+    else if (!quoted && ch === ',') { row.push(field.trim()); field = '' }
+    else if (!quoted && (ch === '\r' || ch === '\n')) {
+      if (row.length || field.trim()) rows.push([...row, field.trim()])
+      row = []; field = ''
+    } else field += ch
   }
-  const headers = parseLine(rows[0]).map((name) => name.replace(/^\uFEFF/, ''))
-  return rows.slice(1).map((line) => Object.fromEntries(parseLine(line).map((value, index) => [headers[index], value])))
+  if (quoted) throw new Error('CSV 引号未闭合')
+  if (row.length || field.trim()) rows.push([...row, field.trim()])
+  const headers = rows.shift()
+  if (!headers?.includes('name') || new Set(headers).size !== headers.length) throw new Error('请检查表头，需包含 name 且没有重复列')
+  return rows.map((fields, index) => {
+    if (fields.length !== headers.length) throw new Error('第 ' + (index + 1) + ' 条记录列数错误')
+    return Object.fromEntries(fields.map((value, i) => [headers[i], value]))
+  })
 }
 
 const Property: React.FC = () => {
@@ -49,14 +52,14 @@ const Property: React.FC = () => {
   const refreshAssets = useCallback(async () => {
     setLoading(true)
     try {
-      const response: any = await assetListApi()
+      const response = await assetListApi()
       if (response?.code !== 200 || !Array.isArray(response.data)) throw new Error(response?.msg || '资产列表加载失败')
-      setAssets(response.data.map((item: any) => ({
+      setAssets(response.data.map((item) => ({
         ...item, id: String(item.id), tags: Array.isArray(item.tags) ? item.tags : [],
         create_time: item.create_time || '', update_time: item.update_time || '',
       })))
-    } catch (error: any) {
-      messageApi.error(error?.message || '资产列表加载失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '资产列表加载失败')
     } finally {
       setLoading(false)
     }
@@ -80,16 +83,16 @@ const Property: React.FC = () => {
     try {
       const values = await form.validateFields()
       setSaving(true)
-      const response: any = editing ? await updateAssetApi(editing.id, values) : await createAssetApi(values)
+      const response = editing ? await updateAssetApi(editing.id, values) : await createAssetApi(values)
       if (response?.code !== 200) throw new Error(response?.msg || '资产保存失败')
       messageApi.success(editing ? '资产信息已更新' : '资产已创建')
       await refreshAssets()
       setEditing(null)
       setEditorOpen(false)
       form.resetFields()
-    } catch (error: any) {
-      if (error?.errorFields) return
-      messageApi.error(error?.message || '资产保存失败')
+    } catch (error) {
+      if (error && typeof error === 'object' && 'errorFields' in error) return
+      messageApi.error((error instanceof Error && error.message) || '资产保存失败')
     } finally {
       setSaving(false)
     }
@@ -97,24 +100,24 @@ const Property: React.FC = () => {
 
   const removeAsset = async (id: string) => {
     try {
-      const response: any = await removeAssetApi(id)
+      const response = await removeAssetApi(id)
       if (response?.code !== 200) throw new Error(response?.msg || '删除失败')
       messageApi.success('资产已删除')
       await refreshAssets()
-    } catch (error: any) {
-      messageApi.error(error?.message || '删除失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '删除失败')
     }
   }
 
   const toggleStatus = async (asset: AssetRecord) => {
     const status = asset.status === '已下架' ? '应用中' : '已下架'
     try {
-      const response: any = await updateAssetApi(asset.id, { status })
+      const response = await updateAssetApi(asset.id, { status })
       if (response?.code !== 200) throw new Error(response?.msg || '状态更新失败')
       messageApi.success(status === '已下架' ? '资产已下架' : '资产已重新上架')
       await refreshAssets()
-    } catch (error: any) {
-      messageApi.error(error?.message || '状态更新失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '状态更新失败')
     }
   }
 
@@ -122,18 +125,14 @@ const Property: React.FC = () => {
     if (!file) return
     try {
       const records = await readImportFile(file)
-      let imported = 0
-      for (const record of records) {
-        if (!String(record.name || '').trim()) continue
-        const payload = { ...record, tags: Array.isArray(record.tags) ? record.tags : String(record.tags || '').split(/[|;]/).filter(Boolean) }
-        const response: any = await createAssetApi(payload)
-        if (response?.code === 200) imported += 1
-        else throw new Error(response?.msg || '批量导入中断')
-      }
+      const result = await importAssetsApi(records.map(record => ({
+        ...record, tags: Array.isArray(record.tags) ? record.tags : String(record.tags || '').split(/[|;]/).filter(Boolean),
+      })))
+      if (result.code !== 200) throw new Error(result.msg || '批量导入失败')
       await refreshAssets()
-      messageApi.success(`已导入 ${imported} 项资产`)
-    } catch (error: any) {
-      messageApi.error(error?.message || '批量导入失败')
+      messageApi.success('已处理 ' + result.data.processed + ' 项资产，重复批次自动跳过')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '批量导入失败')
     } finally {
       if (importRef.current) importRef.current.value = ''
     }

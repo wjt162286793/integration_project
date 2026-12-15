@@ -1,4 +1,4 @@
-export const testData = [
+export const testData: import('@antv/x6').Cell.Properties[] = [
     {
         "shape": "edge",
         "attrs": {

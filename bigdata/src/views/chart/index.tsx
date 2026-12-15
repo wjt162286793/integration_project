@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import type { Overview } from '@/api'
+import { useEffect, useState } from 'react'
 import { Alert, Spin } from 'antd'
 import { chartOverviewApi } from '@/api'
 import './index.less'
@@ -7,15 +8,15 @@ import RightCom from './rightCom'
 import MapCom from './mapCom'
 
 export default function ChartDashboard() {
-  const [overview, setOverview] = useState<any>(null)
+  const [overview, setOverview] = useState<Overview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    chartOverviewApi().then((response: any) => {
+    chartOverviewApi().then((response) => {
       if (response?.code !== 200) throw new Error(response?.msg || '看板数据加载失败')
       setOverview(response.data)
-    }).catch((reason: any) => setError(reason?.message || '看板数据加载失败')).finally(() => setLoading(false))
+    }).catch((reason: Error) => setError(reason?.message || '看板数据加载失败')).finally(() => setLoading(false))
   }, [])
 
   return (

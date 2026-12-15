@@ -3,7 +3,7 @@ import routeList from '@/router/routeList';
 
 
 interface RouteConfig {
-  path: string;
+  path?: string;
   element: React.ReactNode;
   key:string;
   name:string;
@@ -15,7 +15,7 @@ interface RouteConfig {
 const findRouteName = (routes: RouteConfig[], pathname: string): string | undefined => {
   for (const route of routes) {
     // 使用matchPath精确匹配路由
-    if (matchPath(route.path, pathname)) {
+    if (route.path && matchPath(route.path, pathname)) {
       return route.name;
     }
     // 递归查找子路由

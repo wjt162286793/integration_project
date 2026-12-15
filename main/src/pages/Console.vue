@@ -28,7 +28,11 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import applications from '@/app-config'
+import registry from '@/app-config'
+import { computed } from 'vue'
+import { userStore } from '@/store'
+const applications = computed(() => registry.filter(item =>
+  item.name === 'devops' || userStore().user?.appRuleList.includes(item.name)))
 import type { listItem } from '@/types'
 
 const router = useRouter()

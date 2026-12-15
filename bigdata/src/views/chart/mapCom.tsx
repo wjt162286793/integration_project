@@ -1,9 +1,7 @@
+import type { Overview } from '@/api'
 import React, { useEffect, useRef } from 'react'
 import * as echarts from 'echarts';
 import {registerMapHandler} from '@/global/china'
-const mapCom:React.FC<{ overview: any }> = ({ overview })=> {
-  const containerRef = useRef<HTMLDivElement>(null)
-
     const points = [
   { value: [118.8062, 31.9208], itemStyle: { color: "#4ab2e5" } },
   { value: [127.9688, 45.368], itemStyle: { color: "#4fb6d2" } },
@@ -320,11 +318,14 @@ const option = {
     ],
   };
 
+const MapCom:React.FC<{ overview: Overview['map'] }> = ({ overview })=> {
+  const containerRef = useRef<HTMLDivElement>(null)
+
 useEffect(()=>{
   if (!containerRef.current) return
   registerMapHandler(echarts)
   const chart = echarts.init(containerRef.current, 'dark')
-  const series = option.series.map((item: any, index) => {
+  const series = option.series.map((item, index) => {
     if (index === 1) return { ...item, data: overview?.points || [] }
     if (index === 2) return { ...item, data: overview?.lines || [] }
     return item
@@ -346,4 +347,4 @@ useEffect(()=>{
     
 }
 
-export default mapCom
+export default MapCom

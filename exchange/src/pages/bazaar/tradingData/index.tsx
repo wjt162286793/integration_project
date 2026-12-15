@@ -44,7 +44,7 @@ const option = {
   ]
 };
 
-option && myChart.setOption(option);
+myChart.setOption(option);
   }
 
    const renderChat2 = ()=>{
@@ -83,7 +83,7 @@ const option = {
   ]
 };
 
-option && myChart.setOption(option);
+myChart.setOption(option);
   }
 
 
@@ -145,7 +145,7 @@ const option = {
 };
 
 
-option && myChart.setOption(option);
+myChart.setOption(option);
   }
 
 
@@ -205,7 +205,7 @@ const option = {
 };
 
 
-option && myChart.setOption(option);
+myChart.setOption(option);
   }
 
 
@@ -278,7 +278,7 @@ const option = {
 };
 
 
-option && myChart.setOption(option);
+myChart.setOption(option);
   }
 
 
@@ -352,7 +352,7 @@ const option = {
 
 
 
-option && myChart.setOption(option);
+myChart.setOption(option);
   }
  
 

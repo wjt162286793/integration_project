@@ -3,8 +3,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftOutlined, CopyOutlined, DeleteOutlined, DownOutlined, EditOutlined, ExpandOutlined, EyeOutlined, PlusOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import { Button, Card, Dropdown, Empty, Input, MenuProps, Modal, Popconfirm, Space, Tag, message } from 'antd';
 import { Graph } from '@antv/x6';
-import { clearModelInstancesApi, copyModelToTargetApi, createModelApi, deleteModelApi, favoriteModelApi, modelListApi, saveModelApi, updateModelMetaApi } from '@/api';
+import { clearModelInstancesApi, copyModelToTargetApi, createModelApi, deleteModelApi, favoriteModelApi, modelListApi, updateModelMetaApi } from '@/api';
 import './index.less'
+import { saveGraphVersion } from './graphSession'
 import FlowChat from './flowchat/index';
 import Organization from './organization/index'
 import Preview from './preview'
@@ -15,12 +16,13 @@ const typeMeta: Record<string, { title: string; description: string; color: stri
   mind: { title: '思维导图', description: '围绕主题拆解分析维度和行动分支。', color: '#7a63eb' },
 }
 
+type ModelItem = { id: string; kind: string; name: string; type: string; isMine: boolean; isFavorite: boolean; updateAt: string }
 type ModelScope = 'mine' | 'favorites' | 'all'
 
 const Index: React.FC = () => {
   const [editor, setEditor] = useState<{ id?: string; type: string; title: string; readOnly: boolean } | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
-  const [instances, setInstances] = useState<any[]>([])
+  const [instances, setInstances] = useState<ModelItem[]>([])
   const [loading, setLoading] = useState(false)
   const [messageApi, contextHolder] = message.useMessage()
   const [renameOpen, setRenameOpen] = useState(false)
@@ -41,10 +43,10 @@ const Index: React.FC = () => {
     setLoading(true)
     try {
       const kinds = ['flow', 'org', 'mind']
-      const responses: any[] = await Promise.all(kinds.map((kind) => modelListApi(kind)))
+      const responses = await Promise.all(kinds.map((kind) => modelListApi(kind)))
       const failed = responses.find((response) => response?.code !== 200)
       if (failed) throw new Error(failed.msg || '模型列表加载失败')
-      setInstances(responses.flatMap((response) => response.data || []).map((item: any) => ({
+      setInstances(responses.flatMap((response) => response.data || []).map((item) => ({
         id: String(item.id),
         kind: item.kind,
         name: item.name || item.cname || '未命名模型',
@@ -52,9 +54,9 @@ const Index: React.FC = () => {
         isFavorite: Boolean(item.is_favorite),
         updateAt: item.update_at || '',
         type: item.kind === 'org' ? 'organization' : item.kind,
-      })).sort((left: any, right: any) => String(right.updateAt).localeCompare(String(left.updateAt))))
-    } catch (error: any) {
-      messageApi.error(error?.message || '模型列表加载失败')
+      })).sort((left, right) => String(right.updateAt).localeCompare(String(left.updateAt))))
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '模型列表加载失败')
     } finally {
       setLoading(false)
     }
@@ -68,62 +70,57 @@ const Index: React.FC = () => {
       return
     }
     try {
-      const response: any = await createModelApi(kindFor(type), { name: title })
+      const response = await createModelApi(kindFor(type), { name: title })
       if (response?.code !== 200) throw new Error(response?.msg || '模型创建失败')
       await refreshModels()
       editorGraph.current = null
       setEditor({ type, title: response.data?.name || title, id: response.data?.id, readOnly: false })
-    } catch (error: any) {
-      messageApi.error(error?.message || '模型创建失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '模型创建失败')
     }
   }
-  const removeModel = async (item: any) => {
+  const removeModel = async (item: ModelItem) => {
     try {
-      const response: any = await deleteModelApi(kindFor(item.type), { id: item.id })
+      const response = await deleteModelApi(kindFor(item.type), { id: item.id })
       if (response?.code !== 200) throw new Error(response?.msg || '模型删除失败')
       messageApi.success('模型已删除')
       await refreshModels()
-    } catch (error: any) {
-      messageApi.error(error?.message || '模型删除失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '模型删除失败')
     }
   }
-  const toggleFavorite = async (item: any) => {
+  const toggleFavorite = async (item: ModelItem) => {
     const key = `${item.kind}:${item.id}`
     setFavoriteLoading(key)
     try {
       const favorite = !item.isFavorite
-      const response: any = await favoriteModelApi(item.kind, { id: item.id, favorite })
+      const response = await favoriteModelApi(item.kind, { id: item.id, favorite })
       if (response?.code !== 200) throw new Error(response?.msg || '收藏状态更新失败')
       messageApi.success(favorite ? '已加入收藏' : '已取消收藏')
       await refreshModels()
-    } catch (error: any) {
-      messageApi.error(error?.message || '收藏状态更新失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '收藏状态更新失败')
     } finally {
       setFavoriteLoading(null)
     }
   }
-  const copyFromModel = async (source: any) => {
+  const copyFromModel = async (source: ModelItem) => {
     if (!editor?.id || !editor.type) return
     setCopying(true)
     try {
-      if (editorGraph.current) {
-        const saved: any = await saveModelApi(kindFor(editor.type), {
-          id: editor.id,
-          graph_json: editorGraph.current.toJSON(),
-        })
-        if (saved?.code !== 200) throw new Error(saved?.msg || '当前画布保存失败')
-      }
-      const response: any = await copyModelToTargetApi({
+      const revision = await saveGraphVersion(editorGraph.current, kindFor(editor.type), editor.id)
+      const response = await copyModelToTargetApi({
         source_kind: source.kind,
         source_id: source.id,
         target_kind: kindFor(editor.type),
         target_id: editor.id,
+        target_revision: revision,
       })
       if (response?.code !== 200) throw new Error(response?.msg || '画布复制失败')
       messageApi.success(`已从「${source.name}」复制 ${response.data?.copied_cells ?? 0} 个图形元素`)
       setCanvasRevision((revision) => revision + 1)
-    } catch (error: any) {
-      messageApi.error(error?.message || '画布复制失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '画布复制失败')
     } finally {
       setCopying(false)
     }
@@ -150,12 +147,12 @@ const Index: React.FC = () => {
   const clearInstances = async () => {
     setClearing(true)
     try {
-      const response: any = await clearModelInstancesApi()
+      const response = await clearModelInstancesApi()
       if (response?.code !== 200) throw new Error(response?.msg || '清空模型实例失败')
       messageApi.success(`已清空 ${response.data?.total ?? 0} 个模型实例`)
       await refreshModels()
-    } catch (error: any) {
-      messageApi.error(error?.message || '清空模型实例失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '清空模型实例失败')
     } finally {
       setClearing(false)
     }
@@ -173,14 +170,14 @@ const Index: React.FC = () => {
     }
     setRenaming(true)
     try {
-      const response: any = await updateModelMetaApi(kindFor(editor.type), { id: editor.id, name, cname: name, ename: name })
+      const response = await updateModelMetaApi(kindFor(editor.type), { id: editor.id, name, cname: name, ename: name })
       if (response?.code !== 200) throw new Error(response?.msg || '模型重命名失败')
       setEditor((current) => current ? { ...current, title: name } : current)
       setRenameOpen(false)
       messageApi.success('模型名称已更新')
       await refreshModels()
-    } catch (error: any) {
-      messageApi.error(error?.message || '模型重命名失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '模型重命名失败')
     } finally {
       setRenaming(false)
     }

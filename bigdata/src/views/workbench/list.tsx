@@ -18,20 +18,20 @@ const ListCom: React.FC = () => {
 
   const refresh = useCallback(async () => {
     try {
-      const [todoResponse, messageResponse]: any[] = await Promise.all([todoListApi(), systemMessageListApi()])
+      const [todoResponse, messageResponse] = await Promise.all([todoListApi(), systemMessageListApi()])
       if (todoResponse?.code !== 200 || messageResponse?.code !== 200) throw new Error(todoResponse?.msg || messageResponse?.msg || '工作台数据加载失败')
-      setTodos((todoResponse.data || []).map((item: any) => ({
+      setTodos((todoResponse.data || []).map((item) => ({
         id: String(item.id), title: item.title, source: item.detail || '工作台任务',
         status: ['done', '已完成'].includes(item.status) ? '已完成' : item.status === '进行中' || item.status === 'running' ? '进行中' : '待处理',
         priority: Number(item.level) === 1 ? '高' : Number(item.level) === 2 ? '中' : '低',
         due: item.update_at || '未设置',
       })))
-      setMessages((messageResponse.data || []).map((item: any) => ({
+      setMessages((messageResponse.data || []).map((item) => ({
         id: String(item.id), title: item.title, source: '系统通知',
         time: item.create_at || '', text: item.content || '', unread: Number(item.msg_status) === 0,
       })))
-    } catch (error: any) {
-      messageApi.error(error?.message || '工作台数据加载失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '工作台数据加载失败')
     }
   }, [messageApi])
 
@@ -39,18 +39,18 @@ const ListCom: React.FC = () => {
 
   const completeTodo = async (todo: Todo) => {
     try {
-      const response: any = await finishTodoApi({ id: todo.id, status: '已完成' })
+      const response = await finishTodoApi({ id: todo.id, status: '已完成' })
       if (response?.code !== 200) throw new Error(response?.msg || '待办更新失败')
       messageApi.success('待办已完成')
       await refresh()
-    } catch (error: any) {
-      messageApi.error(error?.message || '待办更新失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '待办更新失败')
     }
   }
   const openMessage = async (item: InboxMessage) => {
     setActiveMessage(item)
     if (item.unread) {
-      const response: any = await readSystemMessageApi({ id: item.id })
+      const response = await readSystemMessageApi({ id: item.id })
       if (response?.code === 200) await refresh()
       else messageApi.error(response?.msg || '消息状态更新失败')
     }

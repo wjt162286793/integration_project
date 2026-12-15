@@ -3,7 +3,7 @@
     <WujieVue
       name="aisystem"
       :url="url"
-      :keep-alive="true"
+
       :sync="false"
       width="100%"
       height="100%"
@@ -17,7 +17,8 @@
 import WujieVue from 'wujie-vue3'
 import { createUiBridgeProps } from '@/ui-preferences'
 
-const url = 'http://localhost:9004'
+import applications from '@/app-config'
+const url = applications.find(app => app.name === 'aisystem')!.url
 
 const wujieProps = createUiBridgeProps({
   fetch: (url: string, options: RequestInit) => {

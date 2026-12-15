@@ -240,6 +240,7 @@ export interface FormField {
 }
 
 export interface FormTemplateMeta {
+  revision?: number
   key: string
   name: string
   scope: string
@@ -392,13 +393,13 @@ export const listFormTemplatesApi = (scope?: string) =>
   unwrap<{ total: number; items: FormTemplateMeta[] }>({ url: '/devops/form-templates', method: 'get', params: { scope } })
 export const getFormTemplateApi = (key: string, version?: number) =>
   unwrap<FormTemplate>({ url: `/devops/form-templates/${key}`, method: 'get', params: version ? { version } : undefined })
-export const saveFormTemplateDraftApi = (key: string, payload: { schema?: FormField[]; rules?: FormTemplate['rules']; meta?: Partial<FormTemplateMeta>; name?: string; scope?: string; type?: string }) =>
+export const saveFormTemplateDraftApi = (key: string, payload: { revision: number; schema?: FormField[]; rules?: FormTemplate['rules']; meta?: Partial<FormTemplateMeta>; name?: string; scope?: string; type?: string }) =>
   unwrap<FormTemplate>({ url: `/devops/form-templates/${key}/draft`, method: 'put', data: payload })
-export const publishFormTemplateApi = (key: string) =>
-  unwrap<FormTemplateMeta>({ url: `/devops/form-templates/${key}/publish`, method: 'post' })
+export const publishFormTemplateApi = (key: string, revision: number) =>
+  unwrap<FormTemplateMeta>({ url: `/devops/form-templates/${key}/publish`, method: 'post', params: { revision } })
 export const rollbackFormTemplateApi = (key: string, version: number) =>
   unwrap<FormTemplateMeta>({ url: `/devops/form-templates/${key}/rollback`, method: 'post', data: { version } })
-export const createFormInstanceApi = (payload: { templateKey: string; values: Record<string, unknown> }) =>
+export const createFormInstanceApi = (payload: { templateKey: string; version: number; values: Record<string, unknown> }) =>
   unwrap<unknown>({ url: '/devops/form-instances', method: 'post', data: payload })
 
 /** 下载日志内容（走受鉴权的接口，用 blob 触发浏览器下载）。 */

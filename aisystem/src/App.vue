@@ -9,7 +9,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import ChatCom from '@/pages/chatCom.vue'
+import { defineAsyncComponent } from 'vue'
+const ChatCom = defineAsyncComponent(() => import('@/pages/chatCom.vue'))
 import LoginPage from '@/pages/Login.vue'
 import { getUserInfoApi } from '@/api/auth'
 import { clearAuthToken, getAuthToken } from '../../shared/auth-runtime'

@@ -4,7 +4,7 @@ import { AlertOutlined, CheckOutlined, CloseOutlined, ThunderboltOutlined } from
 import { alertListApi, checkAlertRulesApi, updateAlertStatusApi } from '@/api'
 import './index.less'
 
-type AlertItem = { id: string; title: string; detail: string; level: string; source: string; time: string; status: string }
+import type { AlertItem } from '@/api'
 const AlertCenter: React.FC = () => {
   const [alerts, setAlerts] = useState<AlertItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -16,11 +16,11 @@ const AlertCenter: React.FC = () => {
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
-      const response: any = await alertListApi()
+      const response = await alertListApi()
       if (response?.code !== 200 || !Array.isArray(response.data)) throw new Error(response?.msg || '告警列表加载失败')
       setAlerts(response.data)
-    } catch (error: any) {
-      messageApi.error(error?.message || '告警列表加载失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '告警列表加载失败')
     } finally {
       setLoading(false)
     }
@@ -28,24 +28,24 @@ const AlertCenter: React.FC = () => {
   useEffect(() => { void refresh() }, [refresh])
   const updateStatus = async (id: string, status: string) => {
     try {
-      const response: any = await updateAlertStatusApi(id, status)
+      const response = await updateAlertStatusApi(id, status)
       if (response?.code !== 200) throw new Error(response?.msg || '告警状态更新失败')
       messageApi.success(status === '处理中' ? '告警已确认' : '告警已关闭')
       await refresh()
       setActive((current) => current?.id === id ? response.data : current)
-    } catch (error: any) {
-      messageApi.error(error?.message || '告警状态更新失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '告警状态更新失败')
     }
   }
   const checkRules = async () => {
     setChecking(true)
     try {
-      const response: any = await checkAlertRulesApi()
+      const response = await checkAlertRulesApi()
       if (response?.code !== 200) throw new Error(response?.msg || '规则检查失败')
       messageApi.success(response.data?.message || '告警规则检查完成')
       await refresh()
-    } catch (error: any) {
-      messageApi.error(error?.message || '规则检查失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '规则检查失败')
     } finally {
       setChecking(false)
     }

@@ -5,7 +5,7 @@ import { orderBookApi } from '@/api'
 const OrderFormReal: React.FC<{ symbol: string }> = ({ symbol }) => {
   const [data, setData] = useState<{ asks: { price: number; amount: number }[]; bids: { price: number; amount: number }[] }>({ asks: [], bids: [] })
   useEffect(() => {
-    const load = () => orderBookApi({ symbol }).then((res: any) => {
+    const load = () => orderBookApi({ symbol }).then((res) => {
       if (res?.code === 200) setData(res.data)
     })
     load()

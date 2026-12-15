@@ -5,9 +5,11 @@ import { Graph, Shape, Node } from '@antv/x6'
 import { Selection } from '@antv/x6-plugin-selection'
 import { Clipboard } from '@antv/x6-plugin-clipboard'
 import { History } from '@antv/x6-plugin-history'
-import { modelDetailApi, saveModelApi } from '@/api'
+import { modelDetailApi } from '@/api'
+import { markLoaded, saveGraphVersion } from './graphSession'
 import GraphActionBar from './GraphActionBar'
-import NodeConfigModal, { emptyNodeConfig, getNodeConfig, NodeConfig } from './NodeConfigModal'
+import NodeConfigModal from './NodeConfigModal'
+import { emptyNodeConfig, getNodeConfig, NodeConfig } from './nodeConfig'
 import ModelNodePalette from './ModelNodePalette'
 import { createGraphCellId } from './graphUtils'
 import './preview.less'
@@ -94,9 +96,10 @@ const Preview: React.FC<{
   const [newNodePosition, setNewNodePosition] = useState<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
-    if (!containerRef.current) return
+    const container = containerRef.current
+    if (!container) return
     const graph = new Graph({
-      container: containerRef.current,
+      container,
       grid: { size: 10, visible: true },
       interacting: !readOnly,
       panning: !readOnly,
@@ -114,7 +117,7 @@ const Preview: React.FC<{
         .use(new Clipboard())
         .use(new History())
     }
-    const accentColor = '#7a63eb'
+
     let handleNativeContextMenu: ((event: MouseEvent) => void) | null = null
     if (!readOnly) {
       graph.on('node:contextmenu', ({ node: currentNode, e }) => {
@@ -133,26 +136,29 @@ const Preview: React.FC<{
           setNodeModalOpen(true)
         }
       }
-      containerRef.current.addEventListener('contextmenu', handleNativeContextMenu)
+      container.addEventListener('contextmenu', handleNativeContextMenu)
     }
     graphRef.current = graph
     setGraphInstance(graph)
-    onGraphReady?.(graph)
     if (id) {
       const modelKind = type
-      modelDetailApi(modelKind, id).then((response: any) => {
+      modelDetailApi(modelKind, id).then((response) => {
         if (response?.code !== 200) throw new Error(response?.msg || '模型加载失败')
         const saved = response.data?.graph_json
-        if (saved && graphRef.current === graph) graph.fromJSON(saved)
-      }).catch((error: any) => messageApi.error(error?.message || '模型加载失败'))
+        if (saved && graphRef.current === graph) {
+          graph.fromJSON(saved)
+          markLoaded(graph, id, response.data.revision)
+          onGraphReady?.(graph)
+        }
+      }).catch((error: unknown) => messageApi.error((error instanceof Error && error.message) || '模型加载失败'))
     }
     return () => {
-      if (handleNativeContextMenu) containerRef.current?.removeEventListener('contextmenu', handleNativeContextMenu)
+      if (handleNativeContextMenu) container.removeEventListener('contextmenu', handleNativeContextMenu)
       onGraphReady?.(null)
       graph.dispose()
       graphRef.current = null
     }
-  }, [id, type, readOnly, onGraphReady])
+  }, [id, type, readOnly, onGraphReady, messageApi])
 
   const saveDraft = async () => {
     if (!id || !graphRef.current) {
@@ -160,11 +166,10 @@ const Preview: React.FC<{
       return
     }
     try {
-      const response: any = await saveModelApi(type, { id, graph_json: graphRef.current.toJSON() })
-      if (response?.code !== 200) throw new Error(response?.msg || '模型保存失败')
+      await saveGraphVersion(graphRef.current, type, id)
       messageApi.success('图形草稿已保存')
-    } catch (error: any) {
-      messageApi.error(error?.message || '模型保存失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '模型保存失败')
     }
   }
 

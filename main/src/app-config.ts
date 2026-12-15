@@ -1,3 +1,9 @@
+const appOrigin = (port: number) => {
+  const url = new URL(window.location.origin)
+  url.port = String(port)
+  return url.origin
+}
+
 interface listItem {
   name: string;
   url: string;
@@ -10,22 +16,15 @@ interface listItem {
 const list:listItem[] = [
     {
       name: 'exchange',
-      url: 'http://localhost:9001',
+      url: import.meta.env.VITE_EXCHANGE_ENTRY || appOrigin(9001),
       cname: '交易所',
       sync: true,
       symbol: '交',
       description: '进入数字资产交易与市场行情工作区。'
     },
-    // {
-    //   name: 'devops',
-    //   url: 'http://localhost:9002',
-    //   cname:'管理系统',
-    //   sync: true
-    // },
     {
       name: 'bigdata',
-      url: 'http://localhost:9003',
-      // url:'http://82.157.193.128:8083',
+      url: import.meta.env.VITE_BIGDATA_ENTRY || appOrigin(9003),
       cname: '大数据系统',
       sync: true,
       symbol: '数',
@@ -33,7 +32,7 @@ const list:listItem[] = [
     },
     {
       name: 'aisystem',
-      url: 'http://localhost:9004',
+      url: import.meta.env.VITE_AISYSTEM_ENTRY || appOrigin(9004),
       cname: 'ai系统',
       sync: true,
       symbol: 'AI',
@@ -41,7 +40,7 @@ const list:listItem[] = [
     },
     {
       name: 'devops',
-      url: 'http://localhost:9002',
+      url: import.meta.env.VITE_DEVOPS_ENTRY || appOrigin(9002),
       cname: '运维管理',
       sync: true,
       symbol: '运',

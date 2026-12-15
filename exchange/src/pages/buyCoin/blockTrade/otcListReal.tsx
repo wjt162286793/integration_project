@@ -1,23 +1,24 @@
+import type { Merchant } from '@/api'
 import React, { useEffect, useState } from 'react'
 import { Button, Col, InputNumber, Modal, Row, Tag, message } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { createOtcOrderApi, otcMerchantsApi } from '@/api'
 
 const OtcListReal: React.FC<{ side: 'buy' | 'sell' }> = ({ side }) => {
-  const [data, setData] = useState<any[]>([])
-  const [selected, setSelected] = useState<any>(null)
+  const [data, setData] = useState<Merchant[]>([])
+  const [selected, setSelected] = useState<Merchant | null>(null)
   const [amount, setAmount] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [messageApi, contextHolder] = message.useMessage()
   const navigate = useNavigate()
   useEffect(() => {
-    otcMerchantsApi({ side }).then((res: any) => {
+    otcMerchantsApi({ side }).then((res) => {
       if (res?.code === 200) setData(res.data || [])
       else messageApi.error(res?.msg || '商家列表加载失败')
     }).catch(() => messageApi.error('商家列表加载失败'))
     setSelected(null)
     setAmount(null)
-  }, [side])
+  }, [side, messageApi])
   const submitOrder = async () => {
     if (!selected || !amount || amount <= 0) {
       messageApi.warning('请输入交易数量')
@@ -25,7 +26,7 @@ const OtcListReal: React.FC<{ side: 'buy' | 'sell' }> = ({ side }) => {
     }
     setSubmitting(true)
     try {
-      const res: any = await createOtcOrderApi({ merchantId: selected.id, side, amount })
+      const res = await createOtcOrderApi({ merchantId: selected.id, side, amount })
       if (res?.code !== 200) {
         messageApi.error(res?.msg || '订单创建失败')
         return

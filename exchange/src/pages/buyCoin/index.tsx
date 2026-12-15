@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Tabs, Button } from 'antd';
+import { Tabs } from 'antd';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'; // 导入useNavigate hook
 import './index.less'
 
@@ -17,37 +17,9 @@ const Index: React.FC = () => {
 
   useEffect(() => {
     setLoadChild(true)
-      if (location.pathname === '/home/buyCoin') {
-        onChange('fast')
-      } else {
-        let list = location.pathname.split('/')
-        // 保留当前Query参数
-        const queryParams = location.search;
-        
-        if (list.includes('fast')) {
-          if(list.includes('portal')){
-            navigate(`/home/buyCoin/fast/portal${queryParams}`)
-          }else if(list.includes('payMethod')){
-            navigate(`/home/buyCoin/fast/payMethod${queryParams}`)
-          }else{
-            navigate(`/home/buyCoin/fast${queryParams}`)
-          }
-          setActiveKey('fast')
-        } else if (list.includes('blockTrade')) {
-          if(list.includes('buyList')){
-            navigate(`/home/buyCoin/blockTrade/buyList${queryParams}`)
-          }else if(list.includes('sellList')){
-            navigate(`/home/buyCoin/blockTrade/sellList${queryParams}`)
-          }else if(list.includes('betList')){
-            navigate(`/home/buyCoin/blockTrade/betList${queryParams}`)
-          }else{
-            navigate(`/home/buyCoin/blockTrade${queryParams}`)
-          }
-          setActiveKey('blockTrade')
-        }
-      }
-  }, [location.search]) // 添加location.search依赖，确保参数变化时重新执行
-
+    if (location.pathname === '/home/buyCoin') navigate('/home/buyCoin/fast' + location.search, { replace: true })
+    setActiveKey(location.pathname.includes('/blockTrade') ? 'blockTrade' : 'fast')
+  }, [location.pathname, location.search, navigate])
 
   const onChange = (key: string) => {
     setActiveKey(key)

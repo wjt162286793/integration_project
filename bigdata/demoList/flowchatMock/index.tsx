@@ -11,11 +11,29 @@ import './index.less'
 import {Button} from 'antd'
 import {testData} from './data'
 
+const clickNodeHandler = ({node}: { node: Cell }) =>{
+   console.log(node,'点击了一下node')
+}
+
+//点击边的函数
+const clickEdgeHandler = ({edge}: { edge: Cell }) =>{
+   console.log(edge,'点击了一下边')
+}
+
+const addNodeHandler = ({node}: { node: Cell }) =>{
+  console.log(node,'新增节点信息')
+}
+
+const addEdgeHandler = ({edge}: { edge: Cell }) =>{
+   console.log(edge,'新增边事件信息')
+}
+
+
 const Index:React.FC = ()=>{
 
-  const [graphEntiry,setGraph] = useState(null)
+  const [graphEntiry,setGraph] = useState<Graph | null>(null)
 
-  const drawer = ()=>{
+  useEffect(() => {
   const graph= new Graph({
   container: document.getElementById('graph-container')!,   //配置容器DOM
   grid: true,  //显示网格
@@ -550,14 +568,11 @@ graph.on('edge:click', clickEdgeHandler);
 //挂载节点
 stencil.load(imageNodes, 'group2')
 setGraph(graph)
-}
-
-
-useEffect(()=>{
-  drawer()
+return () => graph.dispose()
 },[])
 
 const getInfo = ()=>{
+   if (!graphEntiry) return
    console.log(graphEntiry,'graph的实例')
    const nodes = graphEntiry.getNodes()  //获取画布上的所有节点
    const edges = graphEntiry.getEdges()  //获取画布上的所有边
@@ -570,35 +585,10 @@ const getInfo = ()=>{
 }
 
 //点击节点的函数
-const clickNodeHandler = ({node}) =>{
-   console.log(node,'点击了一下node')
-}
-
-//点击边的函数
-const clickEdgeHandler = ({edge}) =>{
-   console.log(edge,'点击了一下边')
-}
-
-const addNodeHandler = ({node}) =>{
-  console.log(node,'新增节点信息')
-}
-
-const addEdgeHandler = ({edge}) =>{
-   console.log(edge,'新增边事件信息')
-}
-
-
 const drawData = () =>{
-  const cells:Cell[] = []
-   testData.forEach((item)=>{
-    if(item.shape === 'edge'){
-      cells.push(graphEntiry.createEdge(item))
+   if (!graphEntiry) return
+   graphEntiry.fromJSON({ cells: testData })
 
-    }else{
-      cells.push(graphEntiry.createNode(item))
-    }
-   })
-   graphEntiry.resetCells(cells)
 }
 
   return ( 

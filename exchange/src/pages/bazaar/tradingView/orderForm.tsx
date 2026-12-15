@@ -54,8 +54,8 @@ const Index: React.FC = () => {
 )  
 
 useEffect(() => {
-   let task =   setInterval(() => {
-        setData(data.map((item) => ({
+   const task =   setInterval(() => {
+        setData(data => data.map((item) => ({
             ...item,
             ratio: Math.floor(Math.random() * 101)
         })))

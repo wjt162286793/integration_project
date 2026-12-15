@@ -9,11 +9,15 @@ export default defineConfig(({ mode }) => {
   return {
     server: {
       port: 9004,
+      strictPort: true,
+      fs: { allow: [__dirname, path.resolve(__dirname, '../shared')] },
+      cors: { origin: /^https?:\/\/(localhost|127\.0\.0\.1):9000$/ },
+
       proxy:{
-        '/aisystemApi':{
-          target: env.VITE_API_URL,
+        '^/(?:aisystem-sub-api/)?aisystemApi':{
+          target: env.VITE_API_URL || 'http://127.0.0.1:8051',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/aisystemApi/, '')
+          rewrite: (path) => path.replace(/^\/(?:aisystem-sub-api\/)?aisystemApi/, '')
         }
       }
     },

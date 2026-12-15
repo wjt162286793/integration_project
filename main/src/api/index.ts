@@ -45,11 +45,11 @@ export const registerApi = (data: { account: string; password: string; displayNa
     }) as unknown as Promise<ApiResponse<AuthUser>>
 }
 
-export const reqUserInfoApi = (): Promise<ApiResponse> => {
+export const reqUserInfoApi = (): Promise<ApiResponse<AuthUser>> => {
     return request({
         url:`${api_url}${api.reqUserInfo}`,
         method:'GET'
-    }) as unknown as Promise<ApiResponse>
+    }) as unknown as Promise<ApiResponse<AuthUser>>
 }
 
 export const initializeDefaultAssetsApi = (): Promise<ApiResponse<{ copied: Record<string, number> }>> => {

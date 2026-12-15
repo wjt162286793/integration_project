@@ -1,3 +1,4 @@
+import type { Ticker } from '@/api'
 import React, { useEffect, useState } from 'react'
 import './index.less'
 import BazaarCom from './bazaarComReal'
@@ -16,10 +17,10 @@ const Index: React.FC = () => {
     const asset = symbol.replace('USDT', '')
     const [uiPreferences, setUiPreferences] = useState<UiPreferences>(getUiPreferences);
     useEffect(() => subscribeUiPreferences(setUiPreferences), []);
-    const [ticker, setTicker] = useState<any>(null);
+    const [ticker, setTicker] = useState<Ticker | null>(null);
     useEffect(() => {
         let active = true
-        const load = () => marketTickerApi({ symbol, interval: '15m' }).then((res: any) => {
+        const load = () => marketTickerApi({ symbol, interval: '15m' }).then((res) => {
             if (active && res?.code === 200) setTicker(res.data);
         })
         load()

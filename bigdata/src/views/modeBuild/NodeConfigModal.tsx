@@ -2,13 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Button, Input, message, Modal, Radio, Space } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 
-export interface NodeConfig {
-  label: string
-  desc: string
-  status: string
-  color: string
-  customFields: Record<string, string>
-}
+import { emptyConfig, type NodeConfig } from './nodeConfig'
 
 interface NodeConfigModalProps {
   open: boolean
@@ -16,14 +10,6 @@ interface NodeConfigModalProps {
   initialValue: NodeConfig
   onCancel: () => void
   onSave: (value: NodeConfig) => void
-}
-
-const emptyConfig: NodeConfig = {
-  label: '',
-  desc: '',
-  status: 'default',
-  color: '#5F95FF',
-  customFields: {},
 }
 
 const NodeConfigModal: React.FC<NodeConfigModalProps> = ({
@@ -144,24 +130,6 @@ const NodeConfigModal: React.FC<NodeConfigModalProps> = ({
       </Space>)}
     </div>
   </Modal>
-}
-
-export const emptyNodeConfig = (): NodeConfig => ({ ...emptyConfig, customFields: {} })
-
-export const getNodeConfig = (node: any, fallbackColor = '#5F95FF'): NodeConfig => {
-  const data = node?.getData?.() || {}
-  const label = data.label
-    || node?.attr?.('name/text')
-    || node?.attr?.('label/text')
-    || node?.getLabel?.()
-    || ''
-  return {
-    label: String(label),
-    desc: String(data.desc || ''),
-    status: data.status || 'default',
-    color: data.color || node?.attr?.('body/stroke') || fallbackColor,
-    customFields: data.customFields && typeof data.customFields === 'object' ? data.customFields : {},
-  }
 }
 
 export default NodeConfigModal

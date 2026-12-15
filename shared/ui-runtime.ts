@@ -573,8 +573,9 @@ const applyTheme = (theme: UiTheme): void => {
     .ant-radio-checked .ant-radio-inner, .ant-slider-track, .ant-pagination-item-active,
     .ant-menu-item-selected, .ant-tabs-ink-bar { background-color: ${color} !important; border-color: ${color} !important; }
     .ant-btn-primary { color: #fff !important; }
-    .ant-tabs-tab-active .ant-tabs-tab-btn, .ant-pagination-item-active a,
+    .ant-tabs-tab-active .ant-tabs-tab-btn,
     .ant-checkbox-checked .ant-checkbox-inner, .ant-radio-checked .ant-radio-inner { color: ${color} !important; }
+    .ant-pagination-item-active a { color: #fff !important; }
     .ant-menu-dark .ant-menu-item-selected, .ant-menu-dark .ant-menu-submenu-selected,
     .ant-menu-dark .ant-menu-item-selected a { color: #fff !important; }
     .ant-menu-dark .ant-menu-item:hover, .ant-menu-dark .ant-menu-submenu-title:hover { color: #fff !important; }
@@ -686,7 +687,7 @@ export const initializeUiRuntime = (): void => {
   const bridge = window.$wujie?.props
   const initialPreferences = bridge?.getUiPreferences?.() ?? readPreferences()
   applyPreferences(initialPreferences)
-  bridge?.subscribeUiPreferences?.(applyPreferences)
+  const unsubscribe = bridge?.subscribeUiPreferences?.(applyPreferences)
 
   const observer = new MutationObserver((records) => {
     for (const record of records) {
@@ -719,4 +720,14 @@ export const initializeUiRuntime = (): void => {
     characterData: true,
     subtree: true,
   })
+  const dispose = () => {
+    unsubscribe?.()
+    observer.disconnect()
+    window.removeEventListener('pagehide', onHide)
+  }
+  const onHide = (event: PageTransitionEvent) => {
+    if (!event.persisted) dispose()
+  }
+  window.addEventListener('pagehide', onHide)
+  import.meta.hot?.dispose(dispose)
 }

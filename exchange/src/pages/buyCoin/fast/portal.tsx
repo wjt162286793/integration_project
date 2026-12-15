@@ -77,9 +77,9 @@ const Index: React.FC = () => {
     const inputChange1 = (val: string) => {
         setBuySend(val)
         if (val) {
-            let rate = rateList.find(item => item.from === buy_value_1 && item.to === buy_value_2)
+            const rate = rateList.find(item => item.from === buy_value_1 && item.to === buy_value_2)
             if (rate) {
-                let value = getValueHandler(val, rate.rateValue)
+                const value = getValueHandler(val, rate.rateValue)
                 setBuyGet(value)
             }
         } else {
@@ -91,9 +91,9 @@ const Index: React.FC = () => {
     const inputChange2 = (val: string) => {
         setBuyGet(val)
         if (val) {
-            let rate = rateList.find(item => item.from === buy_value_2 && item.to === buy_value_1)
+            const rate = rateList.find(item => item.from === buy_value_2 && item.to === buy_value_1)
             if (rate) {
-                let value = getValueHandler(val, rate.rateValue)
+                const value = getValueHandler(val, rate.rateValue)
                 setBuySend(value)
             }
         } else {
@@ -102,10 +102,7 @@ const Index: React.FC = () => {
     }
 
 
-    useEffect(() => {
-        inputChange1('')
-        inputChange2('')
-    }, [buy_value_1, buy_value_2])
+
 
 
 
@@ -124,9 +121,9 @@ const Index: React.FC = () => {
     const inputChange3 = (val: string) => {
         setSellSend(val)
         if (val) {
-            let rate = rateList.find(item => item.from === sell_value_1 && item.to === sell_value_2)
+            const rate = rateList.find(item => item.from === sell_value_1 && item.to === sell_value_2)
             if (rate) {
-                let value = getValueHandler(val, rate.rateValue)
+                const value = getValueHandler(val, rate.rateValue)
                 setSellGet(value)
             }
         } else {
@@ -138,9 +135,9 @@ const Index: React.FC = () => {
     const inputChange4 = (val: string) => {
         setSellGet(val)
         if (val) {
-            let rate = rateList.find(item => item.from === sell_value_2 && item.to === sell_value_1)
+            const rate = rateList.find(item => item.from === sell_value_2 && item.to === sell_value_1)
             if (rate) {
-                let value = getValueHandler(val, rate.rateValue)
+                const value = getValueHandler(val, rate.rateValue)
                 setSellSend(value)
             }
         } else {
@@ -150,28 +147,28 @@ const Index: React.FC = () => {
 
 
     useEffect(() => {
-        inputChange1('')
-        inputChange2('')
+        setBuySend('')
+        setBuyGet('')
     }, [buy_value_1, buy_value_2])
 
     useEffect(() => {
-        marketRatesApi().then((res: any) => {
+        marketRatesApi().then((res) => {
             if (res?.code === 200) {
-                setRateList((res.data || []).map((item: any) => ({ ...item, rateValue: String(item.rate) })))
+                setRateList((res.data || []).map((item) => ({ ...item, rateValue: String(item.rate) })))
             } else messageApi.error(res?.msg || '参考汇率加载失败')
         }).catch(() => messageApi.error('参考汇率加载失败'))
-    }, [])
+    }, [messageApi])
 
     useEffect(() => {
-        inputChange3('')
-        inputChange4('')
+        setSellSend('')
+        setSellGet('')
     }, [sell_value_1, sell_value_2])
 
     useEffect(() => {
-        inputChange1('')
-        inputChange2('')
-        inputChange3('')
-        inputChange4('')
+        setBuySend('')
+        setBuyGet('')
+        setSellSend('')
+        setSellGet('')
         setBuyValue1('CNY')
         setBuyValue2('BTC')
         setSellValue1('BTC')
@@ -197,7 +194,7 @@ const Index: React.FC = () => {
 
             // 检查是否为有效数字且严格大于0
             return numericValue.greaterThan(0);
-        } catch (e) {
+        } catch {
             // 解析失败时返回false
             return false;
         }
@@ -266,9 +263,9 @@ const Index: React.FC = () => {
             <div className='fastDom'>
                 <div className='leftTips'>
                     <p className='bigTips'>C2C快捷交易</p>
-                    <p className='bigTips'> 使用CNY购买</p>
-                    <p className='bigTips'>USDT</p>
-                    <p className='smallTips'>快捷交易为您自动匹配当前 C2C 市场购买 USDT 的最优价格之选。</p>
+                    <p className='bigTips'>{doneType === "buy" ? "使用 " + referenceTo + " 购买" : "出售"}</p>
+                    <p className='bigTips'>{referenceFrom}</p>
+                    <p className='smallTips'>按参考汇率模拟结算，使用资金账户余额，不涉及真实支付。</p>
                 </div>
                 <div className='doneDom'>
                     <div className='done-dom'>
@@ -412,25 +409,25 @@ const Index: React.FC = () => {
             }
 
             <div className='tipDom'>
-                <h4>如何在快捷交易使用CNY购买USDT</h4>
+                <h4>如何完成模拟交易</h4>
                 <ul className='tipList'>
                     <li className='tipItem'>
                         <img src={bestPriceSvg} alt="" />
-                        <h5>快速匹配 USDT 最优价格之选</h5>
-                        <p>选择 USDT 和 CNY ,并输入金额,C2C</p>
-                        <p>快捷交易将自动匹配价格最优的委托单。</p>
+                        <h5>确认参考汇率</h5>
+                        <p>选择币种并输入金额，</p>
+                        <p>核对预计支付与收到的数量。</p>
                     </li>
                     <li className='tipItem'>
                         <img src={cnySvg} alt="" />
-                        <h5>使用 CNY 付款</h5>
-                        <p>选择您首选的USDT委托单,并在规定时间</p>
-                        <p>内完成付款。</p>
+                        <h5>准备模拟余额</h5>
+                        <p>在资产页把所需余额划转至资金账户，</p>
+                        <p>选择演示支付方式。</p>
                     </li>
                     <li className='tipItem'>
                         <img src={getusdtSvg} alt="" />
-                        <h5>接受 USDT</h5>
-                        <p>卖家确认收到付款后,您购买的USDT将</p>
-                        <p>被转入您的账户。</p>
+                        <h5>确认到账</h5>
+                        <p>模拟支付完成后，</p>
+                        <p>在资产页核对资金账户与流水。</p>
                     </li>
                 </ul>
             </div>

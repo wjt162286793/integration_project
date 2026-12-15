@@ -1,22 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { createChart, HistogramSeries, CandlestickSeries, LineSeries } from 'lightweight-charts';
+import { ColorType, createChart, HistogramSeries, CandlestickSeries, LineSeries } from 'lightweight-charts';
 
 
 const Index: React.FC = () => {
     const renderFun = () => {
-        let chartDom = document.getElementById('main_chart_container');
-        if (chartDom) {
+        const chartDom = document.getElementById('main_chart_container');
+        if (!chartDom) return
+        {
             chartDom.innerHTML = '';
         }
 
         const chartOptions = {
             layout: {
                 textColor: '#fff',
-                background: { type: 'solid', color: '#000' }
+                background: { type: ColorType.Solid as const, color: '#000' }
             },
         };
 
-        const chart = createChart(document.getElementById('main_chart_container'), chartOptions);
+        const chart = createChart(chartDom, chartOptions);
 
         // K线图配置 - 使用字面量写死30个数据点
         const candlestickSeries = chart.addSeries(CandlestickSeries, {
@@ -25,10 +26,7 @@ const Index: React.FC = () => {
             borderVisible: false,
             wickUpColor: '#26a69a',
             wickDownColor: '#ef5350',
-            priceScale: {
-                position: 'right',
-                visible: true
-            }
+            priceScaleId: 'right'
         });
 
         // K线图数据 (30天, 2025-01-01至2025-01-30)
@@ -64,7 +62,7 @@ const Index: React.FC = () => {
             { type: '1', open: 156.70, high: 160.50, low: 154.30, close: 155.80, time: 1738108800 },
             { type: '1', open: 155.80, high: 159.20, low: 153.10, close: 157.60, time: 1738195200 }
         ];
-        candlestickSeries.setData(data1);
+        candlestickSeries.setData(data1.map(row => ({ ...row, time: row.time as import('lightweight-charts').UTCTimestamp })));
 
         // 折线图配置 - 使用字面量写死30个数据点
         const lineSeries = chart.addSeries(LineSeries, {
@@ -106,7 +104,7 @@ const Index: React.FC = () => {
             { type: '2', value: 131.50, time: 1738108800 },
             { type: '2', value: 132.90, time: 1738195200 }
         ];
-        lineSeries.setData(data2);
+        lineSeries.setData(data2.map(row => ({ ...row, time: row.time as import('lightweight-charts').UTCTimestamp })));
 
         // 直方图配置 - 使用字面量写死30个数据点
         const histogramSeries = chart.addSeries(HistogramSeries, { color: '#26a69a' });
@@ -143,7 +141,7 @@ const Index: React.FC = () => {
             { type: '3', value: 31.32, time: 1738108800 },
             { type: '3', value: 33.03, time: 1738195200 }
         ];
-        histogramSeries.setData(data3);
+        histogramSeries.setData(data3.map(row => ({ ...row, time: row.time as import('lightweight-charts').UTCTimestamp })));
 
 
 
@@ -151,27 +149,16 @@ const Index: React.FC = () => {
 
 
         chart.subscribeCrosshairMove((param) => {
-            if (param.time && (param.time !== infoData.time)) {
-
-                let candleData = null;
-                let lineData = null;
-                let histData = null;
-                let Index = 0
-                param.seriesData.forEach((value, key) => {
-                    if (Index === 0) {
-                        candleData = value
-                    } else if (Index === 1) {
-                        lineData = value
-                    } else if (Index === 2) {
-                        histData = value
-                    }
-                    Index++
-
-                });
+            if (typeof param.time === 'number') {
+                const candleData = param.seriesData.get(candlestickSeries)
+                const lineData = param.seriesData.get(lineSeries)
+                const histData = param.seriesData.get(histogramSeries)
+                if (!candleData || !('open' in candleData) || !lineData || !('value' in lineData) ||
+                    !histData || !('value' in histData)) return
                 const info = {
                     //time转化为时间格式
-                    time: candleData.time,
-                    filterTime: getTime(candleData.time),
+                    time: param.time,
+                    filterTime: getTime(param.time),
                     open: candleData.open,
                     high: candleData.high,
                     low: candleData.low,
@@ -180,12 +167,10 @@ const Index: React.FC = () => {
                     hist: histData.value,
                 }
                 setInfo(info)
-            } else {
-
             }
         });
 
-        const getTime = (time) => {
+        const getTime = (time: number) => {
             const date = new Date(time * 1000);
             const year = date.getFullYear();
             const month = (date.getMonth() + 1).toString().padStart(2, '0');
@@ -194,56 +179,14 @@ const Index: React.FC = () => {
         }
 
         // 添加点击事件
-        chart.subscribeClick((param) => {
-            console.log('图表点击事件:', {
-                点击位置: param.point,
-                点击时间: param.time ? new Date(param.time * 1000).toLocaleString() : '未选择时间'
-            });
-            // 标记
-            if (param.time && candlestickSeries) {
-                // const price = param.seriesPrices.get(candlestickSeries);
-                // if (price !== undefined) {
-                //     candlestickSeries.createPriceLine({
-                //         price: price.close || price,
-                //         color: '#FF6B6B',
-                //         lineWidth: 2,
-                //         lineStyle: 2, // 虚线
-                //         axisLabelVisible: true,
-                //         title: `点击位置: ${price.close || price}`
-                //     });
+        return () => chart.remove()
+    }
 
-                //     // 3秒后移除标记
-                //     setTimeout(() => {
-                //         candlestickSeries.removePriceLine();
-                //     }, 3000);
-                // }
-            }
-        });
-
-    };
-
-    const [infoData, setInfo] = useState({
-        time: undefined,
-        filterTime: undefined,
-        open: undefined,
-        high: undefined,
-        low: undefined,
-        close: undefined,
-        line: undefined,
-        hist: undefined,
-    })
-
-    useEffect(() => {
-        renderFun();
-        // const task = setInterval(() => {
-        //     console.log('执行---')
-        //     renderFun();
-        // }, 3000);
-
-        // return () => {
-        //     clearInterval(task);
-        // };
-    }, []);
+    const [infoData, setInfo] = useState<Partial<{
+        time: number; filterTime: string; open: number; high: number; low: number
+        close: number; line: number; hist: number
+    }>>({})
+    useEffect(renderFun, [])
 
     return (
         <div className='tradingmainDom'>

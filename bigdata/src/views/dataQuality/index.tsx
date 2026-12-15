@@ -4,7 +4,7 @@ import { CheckCircleOutlined, ExclamationCircleOutlined, FilterOutlined, ReloadO
 import { qualityListApi, runQualityChecksApi } from '@/api'
 import './index.less'
 
-type QualityItem = { key: string; name: string; source: string; rule: string; score: number; issues: number; status: string; owner: string; checked: string }
+import type { QualityItem } from '@/api'
 const Quality: React.FC = () => {
   const [filter, setFilter] = useState('全部')
   const [data, setData] = useState<QualityItem[]>([])
@@ -14,11 +14,11 @@ const Quality: React.FC = () => {
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
-      const response: any = await qualityListApi()
+      const response = await qualityListApi()
       if (response?.code !== 200 || !Array.isArray(response.data)) throw new Error(response?.msg || '质量记录加载失败')
       setData(response.data)
-    } catch (error: any) {
-      messageApi.error(error?.message || '质量记录加载失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '质量记录加载失败')
     } finally {
       setLoading(false)
     }
@@ -27,12 +27,12 @@ const Quality: React.FC = () => {
   const runChecks = async () => {
     setChecking(true)
     try {
-      const response: any = await runQualityChecksApi()
+      const response = await runQualityChecksApi()
       if (response?.code !== 200) throw new Error(response?.msg || '检测失败')
       messageApi.success(`已完成 ${response.data?.checked || 0} 项演示规则检查`)
       await refresh()
-    } catch (error: any) {
-      messageApi.error(error?.message || '检测失败')
+    } catch (error) {
+      messageApi.error((error instanceof Error && error.message) || '检测失败')
     } finally {
       setChecking(false)
     }

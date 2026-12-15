@@ -12,7 +12,7 @@ const menuList: UiSubAppNavigationItem[] = [
     { name: '市场', path: 'bazaar', key: 'bazaar' },
     { name: '交易', path: 'trade/spot', key: 'spotTrade' },
     { name: '资产', path: 'assets', key: 'assets' },
-    { name: 'web3(dev)', path: 'webThree', key: 'webThree' },
+    ...(import.meta.env.DEV ? [{ name: 'web3(dev)', path: 'webThree', key: 'webThree' }] : []),
 ]
 
 // 修改组件定义，添加props类型
@@ -69,7 +69,7 @@ const Index: React.FC<{
 
     const toOutLogin = async () => {
         try {
-            const response: any = await logoutApi()
+            const response = await logoutApi()
             if (response?.code !== 200) messageApi.warning('服务端未能确认会话撤销')
         } catch {
             messageApi.warning('已退出当前页面，但服务端未能确认会话撤销')

@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json",
     "dev": "vite --mode development",
     "start": "vite --mode remote",
-    "build": "vite build --mode production",
+    "build": "npm run typecheck && vite build --mode production",
     "preview": "vite preview"
   },
   "dependencies": {

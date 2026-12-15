@@ -43,7 +43,9 @@ export const setAuthToken = (token: string): void => {
 }
 
 export const clearAuthToken = (): void => {
+  const hadToken = !!getAuthToken()
   bridge()?.clearAuthToken?.()
   localStorage.removeItem(tokenKey)
   legacyTokenKeys.forEach((key) => localStorage.removeItem(key))
+  if (hadToken) window.dispatchEvent(new Event('integration:logout'))
 }

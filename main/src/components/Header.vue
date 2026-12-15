@@ -106,7 +106,7 @@ const logout = async () => {
     ElMessage.warning('已退出当前页面，但服务端未能确认会话撤销')
   } finally {
     clearAuthToken()
-    await router.replace('/login')
+    userStore().$reset()
   }
 }
 </script>

@@ -30,13 +30,13 @@ const Assets: React.FC = () => {
   const [submitting, setSubmitting] = useState(false)
   const [messageApi, contextHolder] = message.useMessage()
 
-  const loadData = () => {
-    assetsApi().then((res: any) => {
+  const loadData = React.useCallback(() => {
+    assetsApi().then((res) => {
       if (res?.code !== 200) {
         messageApi.error(res?.msg || '资产加载失败')
         return
       }
-      setAssets((res.data || []).map((item: any) => ({
+      setAssets((res.data || []).map((item) => ({
         key: item.asset,
         symbol: item.asset,
         name: item.asset,
@@ -49,12 +49,12 @@ const Assets: React.FC = () => {
         fundingAvailable: Number(item.fundingAvailable || 0)
       })))
     }).catch(() => messageApi.error('资产加载失败'))
-    assetLedgerApi().then((res: any) => {
+    assetLedgerApi().then((res) => {
       if (res?.code === 200) setLedger(res.data || [])
     }).catch(() => messageApi.error('资金流水加载失败'))
-  }
+  }, [messageApi])
 
-  useEffect(() => { loadData() }, [])
+  useEffect(loadData, [loadData])
 
   const total = useMemo(() => assets.reduce((sum, item) => sum + item.amount * item.price, 0), [assets])
   const todayPnl = assets.reduce((sum, item) => sum + item.amount * item.price * item.change / 100, 0)
@@ -74,7 +74,7 @@ const Assets: React.FC = () => {
     setSubmitting(true)
     const action = modal === '充值' ? 'deposit' : modal === '提现' ? 'withdraw' : 'transfer'
     try {
-      const res: any = await assetOperationApi({ action, asset, amount, direction })
+      const res = await assetOperationApi({ action, asset, amount, direction })
       if (res?.code !== 200) {
         messageApi.error(res?.msg || '模拟资产操作失败')
         return

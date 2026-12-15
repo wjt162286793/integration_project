@@ -7,12 +7,13 @@ import LoadingCom from '@/component/loading'
 const RouterCom: React.FC = () => {
 
 
-          const renderRoutes = (routes: any[]) => {
-            return routes.map((route, index) => (
+          const renderRoutes = (routes: typeof routeList) => {
+            return routes.map((route, index) => route.index ? (
+              <Route key={route.key} index element={route.element} />
+            ) : (
               <Route
                 key={route.key || route.path || index}
                 path={route.path}
-                index={route.index}
                 element={route.element}
               >
                 {/* 递归渲染子路由 */}

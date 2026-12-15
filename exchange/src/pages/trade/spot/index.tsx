@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, InputNumber, Table, Tag, message } from 'antd'
 import { StarFilled, StarOutlined } from '@ant-design/icons'
-import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
+import { ColorType, createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
 import { assetsApi, cancelSpotOrderApi, createSpotOrderApi, marketKlineApi, marketOverviewApi, orderBookApi, spotOrdersApi } from '@/api'
 import './index.less'
 
@@ -16,13 +16,13 @@ const SpotChart: React.FC<{ symbol?: string }> = ({ symbol }) => {
     if (!symbol || !ref.current) return
     let chart: ReturnType<typeof createChart> | null = null
     let disposed = false
-    marketKlineApi({ symbol, interval: '15m', limit: 500 }).then((res: any) => {
+    marketKlineApi({ symbol, interval: '15m', limit: 500 }).then((res) => {
       if (disposed || res?.code !== 200 || !res.data?.length || !ref.current) return
       setHasData(true)
       chart = createChart(ref.current, {
         width: ref.current.clientWidth,
         height: 320,
-        layout: { textColor: '#687386', background: { type: 'solid', color: '#fff' } },
+        layout: { textColor: '#687386', background: { type: ColorType.Solid as const, color: '#fff' } },
         grid: { vertLines: { color: '#edf1f7' }, horzLines: { color: '#edf1f7' } },
         rightPriceScale: { borderColor: '#edf1f7' },
         timeScale: { borderColor: '#edf1f7' }
@@ -33,7 +33,7 @@ const SpotChart: React.FC<{ symbol?: string }> = ({ symbol }) => {
       })
       const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: '' })
       candles.setData(res.data)
-      volume.setData(res.data.map((item: any) => ({
+      volume.setData(res.data.map((item) => ({
         time: item.time, value: item.volume,
         color: item.close >= item.open ? 'rgba(11,175,112,.45)' : 'rgba(227,62,84,.45)'
       })))
@@ -68,15 +68,15 @@ const SpotTrade: React.FC = () => {
     setSelected(market)
     setPrice(market.price)
   }
-  const loadOrders = () => spotOrdersApi({ status: orderFilter }).then((res: any) => {
+  const loadOrders = React.useCallback(() => spotOrdersApi({ status: orderFilter }).then((res) => {
     if (res?.code === 200) setOrders(res.data || [])
     else messageApi.error(res?.msg || '委托列表加载失败')
-  }).catch(() => messageApi.error('委托列表加载失败'))
-  const loadBalances = () => assetsApi().then((res: any) => {
+  }).catch(() => messageApi.error('委托列表加载失败')), [orderFilter, messageApi])
+  const loadBalances = () => assetsApi().then((res) => {
     if (res?.code === 200) setBalances(res.data || [])
   })
   useEffect(() => {
-    const loadMarkets = (initial = false) => marketOverviewApi().then((res: any) => {
+    const loadMarkets = (initial = false) => marketOverviewApi().then((res) => {
       if (res?.code === 200) {
         const next = res.data || []
         setMarkets(next)
@@ -92,17 +92,18 @@ const SpotTrade: React.FC = () => {
     const timer = window.setInterval(() => loadMarkets(), 5000)
     loadBalances()
     return () => window.clearInterval(timer)
-  }, [])
+  }, [messageApi])
+  const symbol = selected?.symbol
   useEffect(() => {
-    if (!selected) return
-    const loadBook = () => orderBookApi({ symbol: selected.symbol }).then((res: any) => {
+    if (!symbol) return
+    const loadBook = () => orderBookApi({ symbol }).then((res) => {
       if (res?.code === 200) setBook(res.data)
     }).catch(() => messageApi.error('模拟订单簿加载失败'))
     loadBook()
     const timer = window.setInterval(loadBook, 1200)
     loadOrders()
     return () => window.clearInterval(timer)
-  }, [selected?.symbol, orderFilter])
+  }, [symbol, loadOrders, messageApi])
   const submitOrder = async () => {
     if (!selected || !amount || amount <= 0 || !price || price <= 0) {
       messageApi.warning('请输入下单数量')
@@ -110,7 +111,7 @@ const SpotTrade: React.FC = () => {
     }
     setSubmitting(true)
     try {
-      const res: any = await createSpotOrderApi({ symbol: selected.symbol, side, orderType: 'limit', price, amount })
+      const res = await createSpotOrderApi({ symbol: selected.symbol, side, orderType: 'limit', price, amount })
       if (res?.code !== 200) {
         messageApi.error(res?.msg || '下单失败')
         return
@@ -127,7 +128,7 @@ const SpotTrade: React.FC = () => {
   }
   const cancelOrder = async (id: string) => {
     try {
-      const res: any = await cancelSpotOrderApi(id)
+      const res = await cancelSpotOrderApi(id)
       if (res?.code !== 200) {
         messageApi.error(res?.msg || '撤单失败')
         return

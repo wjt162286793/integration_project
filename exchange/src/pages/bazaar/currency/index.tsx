@@ -12,6 +12,7 @@ import SOLImg from '@/assets/img/SOL.png'
 import {useNavigate} from 'react-router-dom'
 import { marketOverviewApi } from '@/api'
 
+type Quote = { name: { label: string; value: string; img: string }; newPrice: number; range: string; marketValue: number | null }
 const imageMap: Record<string, string> = { BTC: BTCImg, ETH: ETHImg, SOL: SOLImg, USDT: USDTImg, DOGE: DOGEImg }
 const labelMap: Record<string, string> = { BTC: '比特币', ETH: '以太坊', SOL: 'Solana', USDT: 'Tether', DOGE: 'Dogecoin' }
 
@@ -22,8 +23,8 @@ const Index: React.FC = () => {
     const [favorites, setFavorites] = useState<string[]>(() => {
       try { return JSON.parse(localStorage.getItem('exchange-market-favorites') || '["BTC","ETH"]') } catch { return ['BTC', 'ETH'] }
     })
-    const [list, setList] = useState<any[]>([])
-    const [reminderItem, setReminderItem] = useState<any>(null)
+    const [list, setList] = useState<Quote[]>([])
+    const [reminderItem, setReminderItem] = useState<Quote | null>(null)
     const [targetPrice, setTargetPrice] = useState<number | null>(null)
     const [direction, setDirection] = useState<'above' | 'below'>('above')
     const [alerts, setAlerts] = useState<{ id: string; symbol: string; targetPrice: number; direction: 'above' | 'below' }[]>(() => {
@@ -56,9 +57,9 @@ const Index: React.FC = () => {
     }, [alerts])
 
     useEffect(() => {
-      const load = () => marketOverviewApi().then((res: any) => {
+      const load = () => marketOverviewApi().then((res) => {
         if (res?.code === 200) {
-          const nextList = (res.data || []).map((item: any) => {
+          const nextList = (res.data || []).map((item) => {
             const asset = String(item.symbol).replace('USDT', '')
             return {
               name: { label: labelMap[asset] || asset, value: asset, img: imageMap[asset] },
@@ -67,7 +68,7 @@ const Index: React.FC = () => {
               marketValue: item.marketValue
             }
           })
-          const currentPrices = Object.fromEntries(nextList.map((item: any) => [item.name.value, Number(item.newPrice)]))
+          const currentPrices = Object.fromEntries(nextList.map((item) => [item.name.value, Number(item.newPrice)]))
           const triggered = alertsRef.current.filter((alert) => {
             const previous = previousPrices.current[alert.symbol]
             const current = currentPrices[alert.symbol]
@@ -89,7 +90,7 @@ const Index: React.FC = () => {
       load()
       const timer = window.setInterval(load, 5000)
       return () => window.clearInterval(timer)
-    }, [])
+    }, [messageApi])
 
     const saveReminder = () => {
       if (!reminderItem || !targetPrice || targetPrice <= 0) {

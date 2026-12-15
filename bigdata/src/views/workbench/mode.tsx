@@ -1,9 +1,9 @@
-import React,{ useEffect,useState } from 'react'
+import React,{ useEffect } from 'react'
 import { Col, Row  } from 'antd';
 import * as echarts from 'echarts';
 
 
-const ModeCom:React.FC = ()=>{
+
 
 
 const option1 = {
@@ -128,39 +128,15 @@ const option3 = {
 };
 
 
-const renderChart1 = ()=>{
- const dom = document.getElementById('chartBox_1')
- const chart = echarts.init(dom);
- chart.setOption(option1);
-}
-
-
-
-const renderChart2 = ()=>{
-     const dom = document.getElementById('chartBox_2')
- const chart = echarts.init(dom);
- chart.setOption(option2);
-}
-const renderChart3 = ()=>{
-     const dom = document.getElementById('chartBox_3')
- const chart = echarts.init(dom);
- chart.setOption(option3);
-}
-
-
-const renderChart = ()=>{
-    renderChart1()
-    renderChart2()
-    renderChart3()
-}
-
-
-
-useEffect(()=>{
-    renderChart()
-},[])
-
-
+const ModeCom: React.FC = () => {
+  useEffect(() => {
+    const charts = [option1, option2, option3].map((option, index) => {
+      const chart = echarts.init(document.getElementById('chartBox_' + (index + 1)))
+      chart.setOption(option)
+      return chart
+    })
+    return () => charts.forEach(chart => chart.dispose())
+  }, [])
 
     return (
       <div className='modeBox'>

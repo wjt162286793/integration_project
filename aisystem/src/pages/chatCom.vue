@@ -1,7 +1,7 @@
 <template>
   <div class="mainDom">
     <div style="height: 60px" v-if="!isSubApp"></div>
-    <div class="chatDom" id="chatDom">
+    <div class="chatDom" id="chatDom" data-i18n-skip>
       <div v-if="errorMessage" class="streamError">{{ errorMessage }}</div>
       <div v-for="(chatItem, chatIndex) in msgList" :key="chatIndex">
         <!--用户 -->
@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick } from "vue";
+import { ref, nextTick, onBeforeUnmount } from "vue";
 import type { Ref } from "vue";
 import MarkdownIt from "markdown-it";
 import MarkdownItAbbr from "markdown-it-abbr";
@@ -65,7 +65,7 @@ import MarkdownItSup from "markdown-it-sup";
 import MarkdownItTasklists from "markdown-it-task-lists";
 import MarkdownItTOC from "markdown-it-toc-done-right";
 import "highlight.js/styles/default.css";
-import { getAuthToken } from "../../../shared/auth-runtime";
+import { clearAuthToken, getAuthToken } from "../../../shared/auth-runtime";
 
 interface MsgItem {
   type: "user" | "ai";
@@ -106,35 +106,8 @@ const streamController: Ref<AbortController | null> = ref(null);
 const streamFinished = ref(false);
 
 
-const api_url = '/aisystemApi'
-
-
-// 判断当前环境
-const env_mode = import.meta.env.MODE;
-
-// 检查是否在无界微前端环境中
-const isProxy = window.location.pathname.startsWith('/aisystem-sub-api');
-
-const isSubFlag = window.__POWERED_BY_WUJIE__;
-
-// 配置API基础路径
-let baseURL = '';
-
-if (isProxy) {
-  // 通过主应用代理访问时
-  baseURL = '/aisystem-sub-api/aisystemApi';
-} else if (isSubFlag) {
-  // 在无界微前端环境中但非代理访问
-  if (env_mode === 'development') {
-    baseURL = api_url;
-  } else {
-    baseURL = 'http://82.157.193.128:8086/aisystem-sub-api';
-  }
-} else {
-  // 独立运行时
-  baseURL = api_url;
-}
-
+import { apiBase } from '../../../shared/api-runtime'
+const baseURL = apiBase('aisystem')
 
 const finishStream = () => {
   if (streamFinished.value) return;
@@ -182,8 +155,14 @@ const sendMsg = () => {
       signal: controller.signal,
     });
 
-    if (!response.ok || !response.body) {
-      throw new Error("Network response was not ok");
+    const type = response.headers.get("content-type") ?? ""
+    if (type.includes("application/json")) {
+      const error = await response.json()
+      if ([7001, 7002].includes(error.code) && token === getAuthToken()) clearAuthToken()
+      throw new Error(error.msg || "AI 服务请求失败")
+    }
+    if (!type.includes("text/event-stream") || !response.body) {
+      throw new Error("AI 服务暂不可用")
     }
 
     const reader = response.body
@@ -231,6 +210,7 @@ const sendMsg = () => {
     try {
       while (!streamFinished.value) {
         const { done, value } = await reader.read();
+        if (streamController.value !== controller) return
         if (done) {
           if (buffer.trim()) processFrame(buffer);
           break;
@@ -247,6 +227,7 @@ const sendMsg = () => {
   }
 
   postStream().catch((error: unknown) => {
+    if (streamController.value !== controller) return
     if (error instanceof DOMException && error.name === "AbortError") return;
     errorMessage.value = error instanceof Error ? error.message : "AI请求失败，请稍后重试";
     finishStream();
@@ -257,7 +238,8 @@ const stopSend = () => {
   streamController.value?.abort();
   finishStream();
 };
-const renderMdText = (text) => {
+onBeforeUnmount(stopSend)
+const renderMdText = (text: string) => {
   return markdownRender.render(text);
 };
 </script>

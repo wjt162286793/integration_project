@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import RouterCom from './router';
 import './App.css';

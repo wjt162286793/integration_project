@@ -33,7 +33,7 @@ const Index: React.FC = () => {
 
 
 
-    const jumpRoute = (item) => {
+    const jumpRoute = (item: { path: string }) => {
         navigate(item.path)
 
     }
@@ -46,21 +46,14 @@ const Index: React.FC = () => {
       
       const token = getAuthToken()
       if(token){
-        getInfoApi().then((res: any)=>{
+        getInfoApi().then((res)=>{
           if (res?.code === 200 && res.data?.appRuleList?.includes('exchange')) {
             disPatch({ type: 'setUserInfo', data: res.data })
           }
         }).catch(() => undefined)
       }
 
-    }, [])
-
-    useEffect(() => {
-        if (loadChild) {
-        }
-    }, [loadChild])
-
-   
+    }, [disPatch])
 
     const showModal = () => {
         disPatch({type:'setLoginModalFlag',data:true})
@@ -78,7 +71,7 @@ const Index: React.FC = () => {
 const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
         setAuthLoading(true)
         try {
-            const response: any = isRegister
+            const response = isRegister
                 ? await registerApi({
                     account: values.account || '',
                     password: values.password || '',
@@ -100,7 +93,7 @@ const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
             disPatch({ type: 'setUserInfo', data: response.data })
             if (isRegister) {
                 try {
-                    const initialized: any = await initializeDefaultAssetsApi()
+                    const initialized = await initializeDefaultAssetsApi()
                     if (initialized?.code !== 200) messageApi.warning('账号已创建，但默认资产初始化未完成')
                 } catch {
                     messageApi.warning('账号已创建，但默认资产初始化失败，可稍后重试')

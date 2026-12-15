@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, message, Table, Modal } from 'antd';
-import { fileListApi, deleteFileApi } from '@/api/index';
+import { type FileRecord, fileListApi, deleteFileApi } from '@/api/index';
 import { getAuthToken } from '../../../../shared/auth-runtime'
 
 import './index.less';
@@ -29,11 +29,10 @@ const formatBeijingTime = (value: string | number | Date) => {
 
 // 生成上传ID
 const genUploadId = () =>
-  `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  Array.from(crypto.getRandomValues(new Uint8Array(20)), byte => byte.toString(16).padStart(2, '0')).join('')
 
-// 判断当前运行环境，构造 fileMode 接口基础路径
 const isProxy = typeof window !== 'undefined' && window.location.pathname.startsWith('/bigdata-sub-api');
-const isSubFlag = typeof window !== 'undefined' && !!(window as any).__POWERED_BY_WUJIE__;
+const isSubFlag = typeof window !== 'undefined' && !!window.__POWERED_BY_WUJIE__;
 const fileModeBase = isProxy || isSubFlag ? '/bigdata-sub-api/fileMode' : '/fileMode';
 
 const FileUploader: React.FC = () => {
@@ -50,7 +49,7 @@ const FileUploader: React.FC = () => {
   const totalChunksRef = useRef<number>(0);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
   const pausedRef = useRef<boolean>(false);
-  const [fileList, setFileList] = useState([]);
+  const [fileList, setFileList] = useState<FileRecord[]>([]);
 
   const columns = [
     {
@@ -84,7 +83,7 @@ const FileUploader: React.FC = () => {
       title: '操作',
       dataIndex: 'operation',
       key: 'operation',
-      render: (_text: any, record: any) => (
+      render: (_text: unknown, record: FileRecord) => (
         <>
           <Button onClick={() => downLoadHandler(record)} type="text">下载</Button>
           <Button onClick={() => showModal(record)} type="text">删除</Button>
@@ -95,7 +94,7 @@ const FileUploader: React.FC = () => {
 
   const getFileList = () => {
     return fileListApi()
-      .then((res: any) => {
+      .then((res) => {
         if (res?.code !== 200 || !Array.isArray(res.data)) {
           setFileList([]);
           message.error(res?.msg || '文件列表加载失败');
@@ -104,14 +103,14 @@ const FileUploader: React.FC = () => {
         setFileList(res.data);
         return true;
       })
-      .catch((error: any) => {
+      .catch((error: unknown) => {
         setFileList([]);
-        message.error(error?.message || '文件列表加载失败');
+        message.error((error instanceof Error && error.message) || '文件列表加载失败');
         return false;
       });
   };
 
-  const downLoadHandler = async (record: any) => {
+  const downLoadHandler = async (record: FileRecord) => {
     const tusId = record.tus_id || record.hash;
     const token = getAuthToken();
     if (!token) {
@@ -137,14 +136,14 @@ const FileUploader: React.FC = () => {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error: any) {
-      message.error(error?.message || '文件下载失败');
+    } catch (error) {
+      message.error((error instanceof Error && error.message) || '文件下载失败');
     }
   };
 
-  const deleteHandler = (record: any) => {
+  const deleteHandler = (record: FileRecord) => {
     deleteFileApi({ hash: record.hash })
-      .then((res: any) => {
+      .then((res) => {
         if (res?.code !== 200) {
           message.error(res?.msg || '删除文件失败');
           return;
@@ -152,8 +151,8 @@ const FileUploader: React.FC = () => {
         message.success('文件已删除');
         getFileList();
       })
-      .catch((error: any) => {
-        message.error(error?.message || '删除文件失败');
+      .catch((error: unknown) => {
+        message.error((error instanceof Error && error.message) || '删除文件失败');
       });
   };
 
@@ -237,8 +236,8 @@ const FileUploader: React.FC = () => {
             const response = JSON.parse(xhr.responseText)
             if (response?.code !== 200) throw new Error(response?.msg || '分片上传失败')
             resolve()
-          } catch (error: any) {
-            reject(new Error(error?.message || '分片上传响应无效'))
+          } catch (error) {
+            reject(new Error((error instanceof Error && error.message) || '分片上传响应无效'))
           }
         } else {
           let errorMessage = `分片上传失败 (${xhr.status})`
@@ -256,7 +255,7 @@ const FileUploader: React.FC = () => {
   };
 
   // 完成上传
-  const completeUpload = (): Promise<any> => {
+  const completeUpload = (): Promise<{code: number; msg?: string; data?: {duplicate?: boolean}}> => {
     const file = currentFileRef.current;
     if (!file) return Promise.reject(new Error('no file'));
     const ext = '.' + (file.name.split('.').pop() || '').toLowerCase();
@@ -324,12 +323,12 @@ const FileUploader: React.FC = () => {
       setUploadedBytes(0);
       setIsUploading(false);
       getFileList();
-    } catch (error: any) {
-      if (error?.message === 'aborted') {
+    } catch (error) {
+      if ((error instanceof Error && error.message) === 'aborted') {
         return; // 暂停导致的中止，不报错
       }
       setIsUploading(false);
-      message.error(error?.message || '上传失败，请重试');
+      message.error((error instanceof Error && error.message) || '上传失败，请重试');
     }
   }, []);
 
@@ -383,13 +382,13 @@ const FileUploader: React.FC = () => {
   }, []);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeRecord, setActiveRecord] = useState({});
-  const showModal = (record: any) => {
+  const [activeRecord, setActiveRecord] = useState<FileRecord | null>(null);
+  const showModal = (record: FileRecord) => {
     setIsModalOpen(true);
     setActiveRecord(record);
   };
   const handleOk = () => {
-    deleteHandler(activeRecord);
+    if (activeRecord) deleteHandler(activeRecord);
     handleCancel();
   };
   const handleCancel = () => {
@@ -472,7 +471,7 @@ const FileUploader: React.FC = () => {
 
       <Modal
         title="删除"
-        closable={{ 'aria-label': 'Custom Close Button' } as any}
+        closable
         open={isModalOpen}
         onOk={handleOk}
         onCancel={handleCancel}

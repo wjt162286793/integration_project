@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { message } from 'antd';
+
 import { getAuthToken } from '../../../shared/auth-runtime'
 
 
 // 全局登录检查Hook
 const useAuthCheck = () => {
-  const [messageApi, contextHolder] = message.useMessage();
+
   const navigate = useNavigate();
   const isLoggedIn = getAuthToken();
   useEffect(() => {
@@ -17,7 +17,7 @@ const useAuthCheck = () => {
       navigate('/home/buyCoin/fast/portal');
 
     }
-  }, [navigate]);
+  }, [navigate, isLoggedIn]);
 
   return isLoggedIn
 };

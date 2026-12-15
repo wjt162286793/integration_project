@@ -62,37 +62,39 @@ const router = createRouter({
   routes,
 })
 
-let userInfoLoaded = false
-
-const loadUserInfo = async (): Promise<boolean> => {
-  try {
-    const response = await reqUserInfoApi()
-    if (response.code !== 200) return false
-    userStore().setUser(response.data)
-    userInfoLoaded = true
-    return true
-  } catch {
-    return false
-  }
-}
-
 router.beforeEach(async (to) => {
   const token = getAuthToken()
-
-  if (to.name === 'login') {
-    if (!token) return true
-    if (userInfoLoaded || await loadUserInfo()) return { name: 'console' }
-    clearAuthToken()
-    return true
+  const store = userStore()
+  if (!token) {
+    store.$reset()
+    return to.name === 'login' || { name: 'login' }
   }
+  if (store.user?.token !== token) {
+    store.$reset()
+    try {
+      const result = await reqUserInfoApi()
+      if (token !== getAuthToken()) return false
+      if (result.code !== 200) {
+        if ([7001, 7002].includes(result.code)) clearAuthToken()
+        return to.name === 'login' || { name: 'login' }
+      }
+      store.setUser(result.data)
+    } catch {
+      return to.name === 'login' || { name: 'login' }
+    }
+  }
+  if (to.name === 'login') return { name: 'console' }
+  if (['exchange', 'bigdata', 'aisystem'].includes(String(to.name)) &&
+      !userStore().user?.appRuleList.includes(String(to.name))) return { name: 'console' }
+  return true
+})
 
-  if (!token) return { name: 'login' }
-  if (userInfoLoaded) return true
-
-  if (await loadUserInfo()) return true
-
-  clearAuthToken()
-  return { name: 'login' }
+window.addEventListener('storage', (event) => {
+  if (!event.key || event.key === 'intergration_token') window.location.reload()
+})
+window.addEventListener('integration:logout', () => {
+  userStore().$reset()
+  if (location.pathname !== '/login') window.location.replace('/login')
 })
 
 export default router

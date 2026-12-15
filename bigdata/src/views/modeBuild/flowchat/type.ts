@@ -12,7 +12,7 @@ export interface dataInfoItemType{
     label:string;
     desc:string;
     status:string | null;
-    [propName:string]:any
+    [propName:string]:unknown
   }
 }
 

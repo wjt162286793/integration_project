@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Modal } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import { createChart, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts'
+import { ColorType, createChart, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts'
 import { marketKlineApi } from '@/api'
 
 const toolDetails: Record<string, string> = {
@@ -19,17 +19,18 @@ const MainComReal: React.FC<{ symbol: string }> = ({ symbol }) => {
 
   useEffect(() => {
     let chart: ReturnType<typeof createChart> | null = null
+    let onResize: (() => void) | undefined
     let disposed = false
     const load = async () => {
       try {
         setError('')
-        const res: any = await marketKlineApi({ symbol, interval: '15m', limit: 500 })
+        const res = await marketKlineApi({ symbol, interval: '15m', limit: 500 })
         if (disposed) return
         if (res?.code !== 200 || !res.data?.length || !ref.current) {
           setError(res?.msg || '暂无行情数据')
           return
         }
-        chart = createChart(ref.current, { width: ref.current.clientWidth, height: 400, layout: { textColor: '#fff', background: { type: 'solid', color: '#000' } } })
+        chart = createChart(ref.current, { width: ref.current.clientWidth, height: 400, layout: { textColor: '#fff', background: { type: ColorType.Solid as const, color: '#000' } } })
         const resize = () => {
           if (ref.current) chart?.applyOptions({ width: ref.current.clientWidth })
         }
@@ -44,11 +45,11 @@ const MainComReal: React.FC<{ symbol: string }> = ({ symbol }) => {
         const line = chart.addSeries(LineSeries, { color: '#2962ff', lineWidth: 2, priceScaleId: 'right' })
         const volume = chart.addSeries(HistogramSeries, { color: '#26a69a', priceFormat: { type: 'volume' }, priceScaleId: '' })
         candles.setData(res.data)
-        line.setData(res.data.map((item: any) => ({ time: item.time, value: item.close })))
-        volume.setData(res.data.map((item: any) => ({ time: item.time, value: item.volume, color: item.close >= item.open ? '#26a69a' : '#ef5350' })))
+        line.setData(res.data.map((item) => ({ time: item.time, value: item.close })))
+        volume.setData(res.data.map((item) => ({ time: item.time, value: item.volume, color: item.close >= item.open ? '#26a69a' : '#ef5350' })))
         chart.timeScale().fitContent()
         window.setTimeout(resize, 0)
-        ;(chart as any).__resize = resize
+        onResize = resize
       } catch {
         setError('行情数据加载失败')
       }
@@ -57,7 +58,7 @@ const MainComReal: React.FC<{ symbol: string }> = ({ symbol }) => {
     return () => {
       disposed = true
       if (chart) {
-        window.removeEventListener('resize', (chart as any).__resize)
+        if (onResize) window.removeEventListener('resize', onResize)
         chart.remove()
       }
     }

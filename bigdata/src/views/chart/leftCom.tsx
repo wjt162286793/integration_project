@@ -1,8 +1,9 @@
+import type { Overview } from '@/api'
 import React, { useEffect, useRef } from 'react'
 import * as echarts from 'echarts'
 
-const LeftCom: React.FC<{ overview: any }> = ({ overview }) => {
-  const refs = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)]
+const LeftCom: React.FC<{ overview: Overview }> = ({ overview }) => {
+  const refs = useRef(Array.from({ length: 3 }, () => React.createRef<HTMLDivElement>())).current
 
   useEffect(() => {
     const charts = refs.map((ref) => ref.current ? echarts.init(ref.current, 'dark') : null)
@@ -17,14 +18,14 @@ const LeftCom: React.FC<{ overview: any }> = ({ overview }) => {
       {
         title: { text: '应用领域占比', left: 'center', top: '8px' },
         tooltip: { trigger: 'item' }, legend: { orient: 'vertical', right: '5%', top: 'center' },
-        series: [{ type: 'pie', radius: ['40%', '70%'], data: (overview.applicationDomainDistribution || []).map((item: any) => ({ name: item.key, value: item.value })) }],
+        series: [{ type: 'pie', radius: ['40%', '70%'], data: (overview.applicationDomainDistribution || []).map((item) => ({ name: item.key, value: item.value })) }],
       },
       {
         title: { text: '主要区域', left: 'center', top: '8px' },
         grid: { left: 48, right: 16, top: 42, bottom: 32, containLabel: true },
-        xAxis: { type: 'category', data: (overview.mainRegions || []).map((item: any) => item.key) },
+        xAxis: { type: 'category', data: (overview.mainRegions || []).map((item) => item.key) },
         yAxis: { type: 'value' },
-        series: [{ data: (overview.mainRegions || []).map((item: any) => item.value), type: 'bar' }],
+        series: [{ data: (overview.mainRegions || []).map((item) => item.value), type: 'bar' }],
       },
     ]
     charts.forEach((chart, index) => chart?.setOption(options[index]))
@@ -34,7 +35,7 @@ const LeftCom: React.FC<{ overview: any }> = ({ overview }) => {
       window.removeEventListener('resize', resize)
       charts.forEach((chart) => chart?.dispose())
     }
-  }, [overview])
+  }, [overview, refs])
 
   return <div className='data_left_box'>
     {[1, 2, 3].map((index) => <div className='data_left_chart_item' id={`leftChart${index}`} key={index}>

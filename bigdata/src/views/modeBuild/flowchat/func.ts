@@ -32,7 +32,7 @@ const ensureFlowNodePorts = (node: Node) => {
 }
 
 export const registerFun = () => {
-  ;['2-start-rect', '2-status-rect', '2-end-rect', '2-alone-rect'].forEach((shape) => {
+  ['2-start-rect', '2-status-rect', '2-end-rect', '2-alone-rect'].forEach((shape) => {
     register({
       shape,
       width: 180,
@@ -46,7 +46,7 @@ export const registerFun = () => {
 
 
 //创建图例整体函数
-export const createStencilHandler = (Stencil: Stencil, stencilDom: HTMLElement, graph: Graph, Graph: Graph) => {
+export const createStencilHandler = (Stencil: typeof import("@antv/x6-plugin-stencil").Stencil, stencilDom: HTMLElement, graph: Graph, Graph: typeof import("@antv/x6").Graph) => {
   registerFun()
   const stencil: Stencil = createStencilLeftNav(Stencil, stencilDom, graph); //创建左侧容器
 
@@ -88,7 +88,7 @@ export const createStencilHandler = (Stencil: Stencil, stencilDom: HTMLElement, 
 };
 
 //创建左侧容器
-export const createStencilLeftNav = (Stencil: Stencil, stencilDom: HTMLElement, graph: Graph) => {
+export const createStencilLeftNav = (Stencil: typeof import("@antv/x6-plugin-stencil").Stencil, stencilDom: HTMLElement, graph: Graph) => {
   const stencil = new Stencil({
     //左侧的图例
     title: "图例集合", //图例标题
@@ -434,7 +434,7 @@ export const allports = {
 
 
 //创建节点和端口
-export const createNodeAndPort = (Graph: Graph) => {
+export const createNodeAndPort = (Graph: typeof import("@antv/x6").Graph) => {
   //定义矩形(四向)节点
   Graph.registerNode(
     "1-custom-rect",
@@ -563,7 +563,7 @@ export const createNodeAndPort = (Graph: Graph) => {
 //显示或者隐藏端口
 export const showPorts = (ports: NodeListOf<SVGElement>, show: boolean) => {
   for (let i = 0, len = ports.length; i < len; i += 1) {
-    ports[i].style.visibility = "visible";
+    ports[i].style.visibility = show ? "visible" : "hidden";
   }
 };
 
@@ -684,7 +684,11 @@ export const toSmallHandler = (graph: Graph) => {
 // };
 
 //右键点击节点的函数
-export const contextmenuNodeHandler = (event, setNode, setNodeMenuVisible, setMenuPosition) => {
+export const contextmenuNodeHandler = (
+  event: { node: Node; e: { clientX: number; clientY: number } },
+  setNode: (node: Node) => void, setNodeMenuVisible: (visible: boolean) => void,
+  setMenuPosition: (point: { x: number; y: number }) => void
+) => {
   setNode(event.node)
   setNodeMenuVisible(true)
   setMenuPosition({ x: event.e.clientX, y: event.e.clientY })
@@ -692,11 +696,6 @@ export const contextmenuNodeHandler = (event, setNode, setNodeMenuVisible, setMe
 }
 
 //左键点击边的监控函数
-export const clickEdgeHandler = ({ edge }: { edge: Edge }) => {
-
-};
-
-//右键点击边的监控函数
 export const contextmenuEdgeHandler = ({ edge }: { edge: Edge }) => {
  console.log(edge,'边')
 

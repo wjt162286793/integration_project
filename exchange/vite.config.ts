@@ -15,11 +15,16 @@ export default defineConfig(({ mode }) => {
     },
     server:{// 开发环境服务器配置
       port: 9001,
+      strictPort: true,
+      fs: { allow: [__dirname, path.resolve(__dirname, '../shared')] },
+      cors: { origin: /^https?:\/\/(localhost|127\.0\.0\.1):9000$/ },
+
       proxy:{
-        '/exchangeApi':{
-          target: env.VITE_API_URL,
+        '/pay': { target: (env.VITE_API_URL || "http://127.0.0.1:8051").replace(/^http/, 'ws'), ws: true },
+        '^/(?:exchange-sub-api/)?exchangeApi':{
+          target: env.VITE_API_URL || 'http://127.0.0.1:8051',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/exchangeApi/, '')
+          rewrite: (path) => path.replace(/^\/(?:exchange-sub-api\/)?exchangeApi/, '')
         },
         '/ws':{
           target: env.VITE_WS_URL,

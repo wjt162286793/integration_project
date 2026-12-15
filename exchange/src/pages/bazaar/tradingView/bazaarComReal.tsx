@@ -1,3 +1,4 @@
+import type { Market } from '@/api'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Input, Row, Col, Tabs, message } from 'antd'
 import { useNavigate } from 'react-router-dom'
@@ -6,13 +7,13 @@ import { marketOverviewApi } from '@/api'
 const BazaarComReal: React.FC<{ selectedSymbol: string }> = ({ selectedSymbol }) => {
   const [search, setSearch] = useState('')
   const [activeKey, setActiveKey] = useState('1')
-  const [data, setData] = useState<any[]>([])
+  const [data, setData] = useState<Market[]>([])
   const [messageApi, contextHolder] = message.useMessage()
   const navigate = useNavigate()
   useEffect(() => {
-    const load = () => marketOverviewApi().then((res: any) => {
+    const load = () => marketOverviewApi().then((res) => {
       if (res?.code === 200) {
-        const uniquePairs = new Map<string, any>()
+        const uniquePairs = new Map<string, Market>()
         for (const item of res.data || []) {
           if (item?.symbol && !uniquePairs.has(item.symbol)) uniquePairs.set(item.symbol, item)
         }
@@ -23,7 +24,7 @@ const BazaarComReal: React.FC<{ selectedSymbol: string }> = ({ selectedSymbol })
     load()
     const timer = window.setInterval(load, 5000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [messageApi])
   const visible = useMemo(() => {
     const matches = data.filter((item) => item.symbol.toLowerCase().includes(search.toLowerCase()))
     return activeKey === '2'

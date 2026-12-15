@@ -26,16 +26,12 @@ request.interceptors.request.use((config)=>{
 request.interceptors.response.use((config)=>{
    if(config.data.code === 200){
     return config.data
-   }else if(config.data.code === 7001){
-    ElMessage.warning('未登录，请先登录');
-    clearAuthToken()
-    router.push('/login');
-    return Promise.reject(new Error('未登录'));
-   }else if(config.data.code === 7002){
-    ElMessage.warning('token过期');
-    clearAuthToken()
-    router.push('/login');
-    return Promise.reject(new Error('未登录'));
+   } else if ([7001, 7002].includes(config.data.code)) {
+    if (config.config.headers.authorization === 'Bearer ' + getAuthToken()) {
+      ElMessage.warning('登录已失效，请重新登录')
+      clearAuthToken()
+    }
+    return Promise.reject(new Error('未登录'))
    }else{
     // 其它业务码（如登录失败 7003）：原实现此处无返回值，导致调用方 res.code 恒为 undefined
     return config.data

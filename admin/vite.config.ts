@@ -15,14 +15,18 @@ export default defineConfig({
   },
   server: {
     port: 9002,
+      strictPort: true,
+      fs: { allow: [__dirname, path.resolve(__dirname, '../shared')] },
+      cors: { origin: /^https?:\/\/(localhost|127\.0\.0\.1):9000$/ },
+
     proxy: {
       '/mainapi': {
-        target: 'http://localhost:8051/',
+        target: process.env.VITE_API_URL || 'http://127.0.0.1:8051',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/mainapi/, ''),
       },
       '/api': {
-        target: 'http://localhost:8051/',
+        target: process.env.VITE_API_URL || 'http://127.0.0.1:8051',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

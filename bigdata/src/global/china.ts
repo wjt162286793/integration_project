@@ -1,4 +1,4 @@
-  export const registerMapHandler = function (echarts){
+  export const registerMapHandler = function (echarts: typeof import("echarts")){
     echarts.registerMap('china', {
         "type": "FeatureCollection",
         "features":

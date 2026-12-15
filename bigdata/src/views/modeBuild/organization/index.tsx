@@ -1,14 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useContext } from 'react'
-import { Graph, Node, Point, Shape, Cell } from '@antv/x6'
+import { Graph, Shape, Cell } from '@antv/x6'
 import { Selection } from '@antv/x6-plugin-selection'
 import { Clipboard } from '@antv/x6-plugin-clipboard'
 import { History } from '@antv/x6-plugin-history'
 import './index.less'
 import { Button, message } from 'antd'
 import { GlobalContext } from '@/global/context';
-import { modelDetailApi, saveModelApi } from '@/api'
+import { modelDetailApi } from '@/api'
+import { markLoaded, saveGraphVersion } from '../graphSession'
 import GraphActionBar from '../GraphActionBar'
-import NodeConfigModal, { emptyNodeConfig, getNodeConfig, NodeConfig } from '../NodeConfigModal'
+import NodeConfigModal from '../NodeConfigModal'
+import { emptyNodeConfig, getNodeConfig, NodeConfig } from '../nodeConfig'
 import ModelNodePalette from '../ModelNodePalette'
 import { createGraphCellId } from '../graphUtils'
 
@@ -22,207 +24,13 @@ interface OrganizationProps {
     onGraphReady?: (graph: Graph | null) => void
 }
 
-export default function index(props: OrganizationProps) {
+export default function OrganizationEditor(props: OrganizationProps) {
 
-    
 
-    const initFun = () => {
-        Graph.registerNode(
-            'org-node',
-            {
-                width: 180,
-                height: 60,
-                // component: nodeCom,
-                markup: [
-                    {
-                        tagName: 'rect',
-                        selector: 'body',
-                    },
-                    {
-                        tagName: 'image',
-                        selector: 'avatar',
-                    },
-                    {
-                        tagName: 'text',
-                        selector: 'rank',
-                    },
-                    {
-                        tagName: 'text',
-                        selector: 'name',
-                    },
-                ],
-                attrs: {
-                    body: {
-                        refWidth: '100%',
-                        refHeight: '100%',
-                        fill: '#5F95FF',
-                        stroke: '#5F95FF',
-                        strokeWidth: 1,
-                        rx: 10,
-                        ry: 10,
-                        pointerEvents: 'visiblePainted',
-                    },
-                    avatar: {
-                        width: 48,
-                        height: 48,
-                        refX: 8,
-                        refY: 6,
-                    },
-                    rank: {
-                        refX: 0.9,
-                        refY: 0.2,
-                        fill: '#fff',
-                        fontFamily: 'Courier New',
-                        fontSize: 14,
-                        textAnchor: 'end',
-                        textDecoration: 'underline',
-                    },
-                    name: {
-                        refX: 0.9,
-                        refY: 0.6,
-                        fill: '#fff',
-                        fontFamily: 'Courier New',
-                        fontSize: 14,
-                        fontWeight: '800',
-                        textAnchor: 'end',
-                    },
-                },
-                ports: {
-                    groups: {
-                        top: {
-                            position: 'top',
-                            attrs: {
-                                circle: {
-                                    r: 4,
-                                    magnet: true,
-                                    stroke: '#5f95ff',
-                                    strokeWidth: 1,
-                                    fill: '#fff',
-                                },
-                            },
-                        },
-                        bottom: {
-                            position: 'bottom',
-                            attrs: {
-                                circle: {
-                                    r: 4,
-                                    magnet: true,
-                                    stroke: '#5f95ff',
-                                    strokeWidth: 1,
-                                    fill: '#fff',
-                                },
-                            },
-                        },
-                        left: {
-                            position: 'left',
-                            attrs: {
-                                circle: {
-                                    r: 4,
-                                    magnet: true,
-                                    stroke: '#5f95ff',
-                                    strokeWidth: 1,
-                                    fill: '#fff',
-                                },
-                            },
-                        },
-                        right: {
-                            position: 'right',
-                            attrs: {
-                                circle: {
-                                    r: 4,
-                                    magnet: true,
-                                    stroke: '#5f95ff',
-                                    strokeWidth: 1,
-                                    fill: '#fff',
-                                },
-                            },
-                        },
-                    },
-                    items: [
-                        {
-                            group: 'top',
-                        },
-                        {
-                            group: 'bottom',
-                        },
-                        {
-                            group: 'left',
-                        },
-                        {
-                            group: 'right',
-                        },
-                    ],
-                },
-            }, true
 
-        )
-}
-
+    const { readOnly, onGraphReady } = props
     const [graphEntity, setGraphEntity] = useState<Graph | null>(null)
     const containerRef = useRef<HTMLDivElement>(null)
-
-    const createGraph = () => {
-        if (!containerRef.current) return null
-        initFun()
-        const graph = new Graph({
-            container: containerRef.current,
-            interacting: !props.readOnly,
-            connecting: {
-                anchor: 'orth',
-                router: 'manhattan',
-                createEdge() {
-                    return new Shape.Edge({
-                        id: createGraphCellId(),
-                        attrs: {
-                            line: {
-                                stroke: '#A2B1C3',
-                                strokeWidth: 2,
-                                targetMarker: {
-                                    name: 'block',
-                                    width: 12,
-                                    height: 8,
-                                },
-                            },
-                        },
-                        zIndex: 0,
-                    })
-                }
-            },
-        })
-        if (!props.readOnly) {
-            graph
-                .use(new Selection({ rubberband: true, showNodeSelectionBox: true }))
-                .use(new Clipboard())
-                .use(new History())
-            graph.on("node:contextmenu",(event)=>{
-                event.e.stopPropagation()
-                setMenuVisible2(true)
-                setSelectNode(event.node)
-                setMenuPosition({ x: event.e.clientX, y: event.e.clientY });
-            })
-
-            graph.on("edge:contextmenu",(event)=>{
-                event.e.stopPropagation()
-                setMenuVisible3(true)
-                setSelectEdge(event.edge)
-                setMenuPosition({ x: event.e.clientX, y: event.e.clientY });
-            })
-
-            graph.on("edge:mouseleave",(event)=>{
-                event.e.stopPropagation()
-                let edgeItem = event.edge
-                if(!edgeItem.target.port){
-                    graph.removeCell(edgeItem)
-                }
-                return false
-            })
-        }
-
-        setGraphEntity(graph)
-        return graph
-    }
-
-
 
     const [menuVisible1, setMenuVisible1] = useState<boolean>(false)
     const [menuVisible2, setMenuVisible2] = useState<boolean>(false)
@@ -233,19 +41,214 @@ export default function index(props: OrganizationProps) {
     const [modeId,setModeId] = useState<string | null>(null)
     const [selectEdge,setSelectEdge] = useState<Cell | null>(null)
     const [newNodePosition, setNewNodePosition] = useState({ x: 120, y: 100 })
- 
+
     useEffect(() => {
+        const initFun = () => {
+            Graph.registerNode(
+                'org-node',
+                {
+                    width: 180,
+                    height: 60,
+                    // component: nodeCom,
+                    markup: [
+                        {
+                            tagName: 'rect',
+                            selector: 'body',
+                        },
+                        {
+                            tagName: 'image',
+                            selector: 'avatar',
+                        },
+                        {
+                            tagName: 'text',
+                            selector: 'rank',
+                        },
+                        {
+                            tagName: 'text',
+                            selector: 'name',
+                        },
+                    ],
+                    attrs: {
+                        body: {
+                            refWidth: '100%',
+                            refHeight: '100%',
+                            fill: '#5F95FF',
+                            stroke: '#5F95FF',
+                            strokeWidth: 1,
+                            rx: 10,
+                            ry: 10,
+                            pointerEvents: 'visiblePainted',
+                        },
+                        avatar: {
+                            width: 48,
+                            height: 48,
+                            refX: 8,
+                            refY: 6,
+                        },
+                        rank: {
+                            refX: 0.9,
+                            refY: 0.2,
+                            fill: '#fff',
+                            fontFamily: 'Courier New',
+                            fontSize: 14,
+                            textAnchor: 'end',
+                            textDecoration: 'underline',
+                        },
+                        name: {
+                            refX: 0.9,
+                            refY: 0.6,
+                            fill: '#fff',
+                            fontFamily: 'Courier New',
+                            fontSize: 14,
+                            fontWeight: '800',
+                            textAnchor: 'end',
+                        },
+                    },
+                    ports: {
+                        groups: {
+                            top: {
+                                position: 'top',
+                                attrs: {
+                                    circle: {
+                                        r: 4,
+                                        magnet: true,
+                                        stroke: '#5f95ff',
+                                        strokeWidth: 1,
+                                        fill: '#fff',
+                                    },
+                                },
+                            },
+                            bottom: {
+                                position: 'bottom',
+                                attrs: {
+                                    circle: {
+                                        r: 4,
+                                        magnet: true,
+                                        stroke: '#5f95ff',
+                                        strokeWidth: 1,
+                                        fill: '#fff',
+                                    },
+                                },
+                            },
+                            left: {
+                                position: 'left',
+                                attrs: {
+                                    circle: {
+                                        r: 4,
+                                        magnet: true,
+                                        stroke: '#5f95ff',
+                                        strokeWidth: 1,
+                                        fill: '#fff',
+                                    },
+                                },
+                            },
+                            right: {
+                                position: 'right',
+                                attrs: {
+                                    circle: {
+                                        r: 4,
+                                        magnet: true,
+                                        stroke: '#5f95ff',
+                                        strokeWidth: 1,
+                                        fill: '#fff',
+                                    },
+                                },
+                            },
+                        },
+                        items: [
+                            {
+                                group: 'top',
+                            },
+                            {
+                                group: 'bottom',
+                            },
+                            {
+                                group: 'left',
+                            },
+                            {
+                                group: 'right',
+                            },
+                        ],
+                    },
+                }, true
+
+            )
+    }
+
+        const createGraph = () => {
+            if (!containerRef.current) return null
+            initFun()
+            const graph = new Graph({
+                container: containerRef.current,
+                interacting: !readOnly,
+                connecting: {
+                    anchor: 'orth',
+                    router: 'manhattan',
+                    createEdge() {
+                        return new Shape.Edge({
+                            id: createGraphCellId(),
+                            attrs: {
+                                line: {
+                                    stroke: '#A2B1C3',
+                                    strokeWidth: 2,
+                                    targetMarker: {
+                                        name: 'block',
+                                        width: 12,
+                                        height: 8,
+                                    },
+                                },
+                            },
+                            zIndex: 0,
+                        })
+                    }
+                },
+            })
+            if (!readOnly) {
+                graph
+                    .use(new Selection({ rubberband: true, showNodeSelectionBox: true }))
+                    .use(new Clipboard())
+                    .use(new History())
+                graph.on("node:contextmenu",(event)=>{
+                    event.e.stopPropagation()
+                    setMenuVisible2(true)
+                    setSelectNode(event.node)
+                    setMenuPosition({ x: event.e.clientX, y: event.e.clientY });
+                })
+
+                graph.on("edge:contextmenu",(event)=>{
+                    event.e.stopPropagation()
+                    setMenuVisible3(true)
+                    setSelectEdge(event.edge)
+                    setMenuPosition({ x: event.e.clientX, y: event.e.clientY });
+                })
+
+                graph.on("edge:mouseleave",(event)=>{
+                    event.e.stopPropagation()
+                    const edgeItem = event.edge
+                    if(!edgeItem.getTargetPortId()){
+                        graph.removeCell(edgeItem)
+                    }
+                    return false
+                })
+            }
+
+            setGraphEntity(graph)
+            return graph
+        }
+
+
+
         const graph = createGraph()
-        props.onGraphReady?.(graph)
+
         return () => {
-            props.onGraphReady?.(null)
+            onGraphReady?.(null)
             graph?.dispose()
         }
-    }, [props.onGraphReady])
+    }, [onGraphReady, readOnly])
 
 
     useLayoutEffect(()=>{
-        setModeId(props.id)
+        setModeId(props.id ?? null)
     }, [props.id])
 
 
@@ -256,21 +259,22 @@ export default function index(props: OrganizationProps) {
           return
        }
        let active = true
-       modelDetailApi('org', modeId).then((response: any) => {
+       modelDetailApi('org', modeId).then((response) => {
           if (response?.code !== 200) throw new Error(response?.msg || '组织模型加载失败')
-          if (active) graphEntity.fromJSON(response.data?.graph_json || { cells: [] })
-       }).catch((error: any) => {
-          if (active) message.error(error?.message || '组织模型加载失败')
+          if (active) {
+            graphEntity.fromJSON(response.data.graph_json)
+            markLoaded(graphEntity, modeId, response.data.revision)
+            onGraphReady?.(graphEntity)
+          }
+       }).catch((error: unknown) => {
+          if (active) message.error((error instanceof Error && error.message) || '组织模型加载失败')
        })
        return () => { active = false }
-    },[modeId,graphEntity])
+    },[modeId,graphEntity,onGraphReady])
 
 
     const male =
         'https://gw.alipayobjects.com/mdn/rms_43231b/afts/img/A*kUy8SrEDp6YAAAAAAAAAAAAAARQnAQ'
-    const female =
-        'https://gw.alipayobjects.com/mdn/rms_43231b/afts/img/A*f6hhT75YjkIAAAAAAAAAAAAAARQnAQ'
-
     const member = (x: number, y: number, nodeData: NodeConfig, image: string) => {
         setMenuVisible1(false)
         return graphEntity?.addNode({
@@ -302,21 +306,7 @@ export default function index(props: OrganizationProps) {
             },
         })
     }
-    const link = (source: Node, target: Node, vertices: Point.PointLike[]) => {
-        return graphEntity.addEdge({
-            id: createGraphCellId(),
-            vertices,
-            source: {
-                cell: source,
-            },
-            target: {
-                cell: target,
-            },
-            shape: 'org-edge',
-        })
-    }
-
-    const graphContextMenuHandler = (event) => {
+    const graphContextMenuHandler = (event: React.MouseEvent) => {
         event.preventDefault();
         setMenuVisible1(true)
         const bounds = containerRef.current?.getBoundingClientRect()
@@ -347,19 +337,18 @@ export default function index(props: OrganizationProps) {
         const position = graphEntity.clientToLocal(event.clientX, event.clientY)
         beginAddNode({ x: position.x, y: position.y })
     }
-    
+
     const getInfo = async ()=>{
         if (!graphEntity || !modeId) {
             message.error('模型尚未创建，请返回模型库重新打开')
             return
         }
         try {
-            const response: any = await saveModelApi('org', { id: modeId, graph_json: graphEntity.toJSON() })
-            if (response?.code !== 200) throw new Error(response?.msg || '模型保存失败')
+            await saveGraphVersion(graphEntity, 'org', modeId)
             setMenuVisible1(false)
             message.success('组织架构图已保存')
-        } catch (error: any) {
-            message.error(error?.message || '模型保存失败')
+        } catch (error) {
+            message.error((error instanceof Error && error.message) || '模型保存失败')
         }
     }
 
@@ -389,12 +378,12 @@ export default function index(props: OrganizationProps) {
         setMenuVisible1(false)
     }
     const removeNodeHandler = ()=>{
-        graphEntity.removeCell(selectNode)
+        if (selectNode) graphEntity?.removeCell(selectNode)
         setMenuVisible2(false)
     }
 
     const removeEdgeHandler = ()=>{
-        graphEntity.removeCell(selectEdge)
+        if (selectEdge) graphEntity?.removeCell(selectEdge)
         setMenuVisible3(false)
     }
     const closeMenuHandler3 = ()=>{
@@ -405,15 +394,15 @@ const globalText = useContext(GlobalContext)
     return (
         <>
         <div className={`organization-editor ${globalText?.isSubAppFlag ? 'container_subApp' : 'container'}`}>
-        {!props.readOnly && <ModelNodePalette items={paletteItems} />}
+        {!readOnly && <ModelNodePalette items={paletteItems} />}
         <div
             ref={containerRef}
             className="organization-canvas"
-            onContextMenu={props.readOnly ? undefined : graphContextMenuHandler}
-            onDragOver={props.readOnly ? undefined : (event) => event.preventDefault()}
-            onDrop={props.readOnly ? undefined : dropPaletteNode}
+            onContextMenu={readOnly ? undefined : graphContextMenuHandler}
+            onDragOver={readOnly ? undefined : (event) => event.preventDefault()}
+            onDrop={readOnly ? undefined : dropPaletteNode}
         />
-            {!props.readOnly && menuVisible1 && (
+            {!readOnly && menuVisible1 && (
                 <ul
                     className='menu'
                     style={{
@@ -437,7 +426,7 @@ const globalText = useContext(GlobalContext)
                     </li>
                 </ul>
             )}
-            {!props.readOnly && menuVisible2 && (
+            {!readOnly && menuVisible2 && (
                 <ul
                     className='menu'
                     style={{
@@ -458,7 +447,7 @@ const globalText = useContext(GlobalContext)
                     </li>
                 </ul>
             )}
-                        {!props.readOnly && menuVisible3 && (
+                        {!readOnly && menuVisible3 && (
                 <ul
                     className='menu'
                     style={{
@@ -479,11 +468,11 @@ const globalText = useContext(GlobalContext)
         <GraphActionBar
             graph={graphEntity}
             onSave={getInfo}
-            readOnly={props.readOnly}
+            readOnly={readOnly}
             modelType="organization"
-            extraAction={!props.readOnly && <Button type="primary" size="small" onClick={() => beginAddNode()}>新增节点</Button>}
+            extraAction={!readOnly && <Button type="primary" size="small" onClick={() => beginAddNode()}>新增节点</Button>}
         />
-        {!props.readOnly && <NodeConfigModal
+        {!readOnly && <NodeConfigModal
             open={editVisible}
             title={selectNode ? '编辑节点' : '新增结构节点'}
             initialValue={selectNode

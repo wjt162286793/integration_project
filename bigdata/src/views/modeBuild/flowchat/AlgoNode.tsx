@@ -1,11 +1,9 @@
 import React from 'react';
 import {NodeStatus} from './type'
-import {DeploymentUnitOutlined,CheckCircleOutlined,CloseCircleOutlined,LoadingOutlined } from '@ant-design/icons';
+import {CheckCircleOutlined,CloseCircleOutlined,LoadingOutlined } from '@ant-design/icons';
 import './AIgoNode.less'
 interface AlgoNodeProps {
-  node: {
-    getData: () => NodeStatus;
-  };
+  node: import('@antv/x6').Node
 }
 
 const AlgoNode:React.FC<AlgoNodeProps> = (props) => {

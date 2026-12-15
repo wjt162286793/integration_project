@@ -3,7 +3,7 @@
     <WujieVue
       name="devops"
       :url="url"
-      :keep-alive="true"
+
       :sync="false"
       width="100%"
       height="100%"
@@ -17,7 +17,8 @@
 import WujieVue from 'wujie-vue3'
 import { createUiBridgeProps } from '@/ui-preferences'
 
-const url = 'http://localhost:9002'
+import applications from '@/app-config'
+const url = applications.find(app => app.name === 'devops')!.url
 const wujieProps = createUiBridgeProps({})
 </script>
 

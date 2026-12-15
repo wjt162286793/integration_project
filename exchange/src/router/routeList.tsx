@@ -4,7 +4,7 @@ import { Navigate } from 'react-router-dom';
 const Home = lazy(() => import('@/pages/home/index.tsx'));
 const Bazaar = lazy(() => import('@/pages/bazaar/index.tsx'));
 const BuyCoin = lazy(() => import('@/pages/buyCoin/index.tsx'));
-const WebThree = lazy(() => import('@/pages/webThree/index.tsx'));
+const WebThree = import.meta.env.DEV ? lazy(() => import('@/pages/webThree/index.tsx')) : null
 const BlockTrade = lazy(() => import('@/pages/buyCoin/blockTrade/index.tsx'));
 const Fast = lazy(() => import('@/pages/buyCoin/fast/index.tsx'));
 const FastTradePortal = lazy(() => import('@/pages/buyCoin/fast/portal.tsx'));
@@ -122,12 +122,12 @@ const routeList: RouteConfig[] = [
           },
         ]
       },
-      {
+      ...(WebThree ? [{
         path: 'webThree',
         element: <WebThree />,
         key: 'webThree',
         name: 'webThree',
-      },
+      }] : []),
       {
         path: 'trade/spot',
         element: <SpotTrade />,

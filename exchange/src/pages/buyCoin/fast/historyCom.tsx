@@ -36,12 +36,12 @@ const columns: TableProps<DataType>['columns'] = [
   {
     title: '支出',
     key: 'to',
-    render: (text,{to_type,to_value}) => <a style={{color:'#d93a2c'}}>{`${to_value} ${to_type}`}</a>,
+    render: (_text,{to_type,to_value}) => <a style={{color:'#d93a2c'}}>{`${to_value} ${to_type}`}</a>,
   },
   {
     title: '获取',
     key: 'get',
-    render: (text,{get_type,get_value}) => <a style={{color:'#4fb850'}}>{`${get_value} ${get_type}`}</a>,
+    render: (_text,{get_type,get_value}) => <a style={{color:'#4fb850'}}>{`${get_value} ${get_type}`}</a>,
   },
   {
     title: 'Tags',
@@ -57,15 +57,15 @@ const getDetail = (row:DataType)=>{
 
 useEffect(() => {
   setLoading(true)
-  historyApi().then(res => {
+  historyApi<DataType>().then(res => {
     if(res.code === 200) setData(res.data || [])
     else messageApi.error(res.msg || '交易历史加载失败')
   }).catch(() => messageApi.error('交易历史加载失败')).finally(() => setLoading(false))
-},[])
+},[messageApi])
 
     return (
             <div className='historyDom'>
-               <h4>交易历史</h4>
+               {contextHolder}<h4>交易历史</h4>
                <Table<DataType> 
                  loading={loading}
                  columns={columns} 

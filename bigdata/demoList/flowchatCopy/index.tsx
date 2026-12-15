@@ -216,7 +216,7 @@ useEffect(()=>{
 
 //渲染图形的函数
 const renderChart =()=>{
-  const nodeStatusList = [   //假定的四种状态模式,这里一般等着后台返回的数据来控制状态的切换
+  const nodeStatusList: NodeStatus[][] = [   //假定的四种状态模式,这里一般等着后台返回的数据来控制状态的切换
   [
     {
       id: '1',
@@ -387,6 +387,7 @@ const init = (data: Cell.Metadata[]) => {
 
 // 显示节点状态
 const showNodeStatus = async (statusList: NodeStatus[][]) => {
+  if (!statusList.length) return
   const status = statusList.shift()
   status?.forEach((item) => {
     const { id, status } = item

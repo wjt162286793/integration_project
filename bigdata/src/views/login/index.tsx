@@ -43,7 +43,7 @@ const LoginPage: React.FC = () => {
             displayName: values.displayName,
           })
         : await loginApi({ account: values.username, password: values.password })
-      const result = response as any
+      const result = response
 
       if (result?.code !== 200 || !result.data?.token) {
         messageApi.error(result?.msg || '认证失败，请检查账号信息')
@@ -57,7 +57,7 @@ const LoginPage: React.FC = () => {
       setAuthToken(result.data.token)
       if (isRegister) {
         try {
-          const initialized = await initializeDefaultAssetsApi() as any
+          const initialized = await initializeDefaultAssetsApi()
           if (initialized?.code !== 200) messageApi.warning('账号已创建，但默认资产初始化未完成')
         } catch {
           messageApi.warning('账号已创建，但默认资产初始化失败，可稍后重试')
@@ -75,7 +75,7 @@ const LoginPage: React.FC = () => {
   useEffect(()=>{
     if (isSubAppFlag) return
     if (!getAuthToken()) return
-    getUserInfoApi().then((response: any) => {
+    getUserInfoApi().then((response) => {
       if (response?.code === 200 && response.data?.appRuleList?.includes('bigdata')) {
         navigate('/dashBoard')
       }

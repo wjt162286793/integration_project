@@ -298,7 +298,9 @@
       />
       <template #footer>
         <el-button @click="previewVisible = false">关闭</el-button>
-        <el-button type="primary" @click="submitPreview">提交为表单实例</el-button>
+        <el-button type="primary" :disabled="!canSubmit" @click="submitPreview">
+          {{ canSubmit ? '提交为表单实例' : '请先发布当前版本' }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -614,6 +616,10 @@ const parseRules = (rules: FormTemplate['rules']) => {
   })
 }
 
+const revision = ref(0)
+const loadedSnapshot = ref('')
+const currentSnapshot = () => JSON.stringify([schema.value, backendRules.value, meta.name, meta.layout, meta.type, meta.scope])
+const canSubmit = computed(() => meta.status === 'published' && loadedSnapshot.value === currentSnapshot())
 const applyTemplate = (template: FormTemplate) => {
   schema.value = JSON.parse(JSON.stringify(template.schema ?? [])) as FormField[]
   versions.value = template.versions ?? []
@@ -621,16 +627,19 @@ const applyTemplate = (template: FormTemplate) => {
   meta.scope = template.meta.scope
   meta.type = template.meta.type ?? ''
   meta.status = template.meta.status
+  revision.value = template.meta.revision ?? 0
   meta.version = template.meta.version
   meta.layout.columns = template.meta.layout?.columns ?? 2
   meta.layout.labelWidth = template.meta.layout?.labelWidth ?? 110
   parseRules(template.rules ?? [])
+  loadedSnapshot.value = currentSnapshot()
   selectedKey.value = ''
 }
 
 const loadTemplate = async (key: string) => {
   try {
-    applyTemplate(await getFormTemplateApi(key))
+    const template = await getFormTemplateApi(key)
+    if (currentKey.value === key) applyTemplate(template)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '模板加载失败')
   }
@@ -652,23 +661,30 @@ const loadTemplates = async () => {
 const saveDraft = async () => {
   if (!currentKey.value) return
   try {
-    await saveFormTemplateDraftApi(currentKey.value, {
+    const key = currentKey.value
+    const saved = await saveFormTemplateDraftApi(key, {
+      revision: revision.value,
       schema: JSON.parse(JSON.stringify(schema.value)) as FormField[],
       rules: backendRules.value,
       meta: { name: meta.name, scope: meta.scope, type: meta.type, layout: { ...meta.layout } },
     })
+    if (key !== currentKey.value) return false
+    revision.value = saved.meta.revision ?? 0
+    meta.status = 'draft'
     ElMessage.success('草稿已保存')
     await loadTemplates()
+    return key === currentKey.value
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '保存失败')
+    return false
   }
 }
 
 const publishTemplate = async () => {
   if (!currentKey.value) return
   try {
-    await saveDraft()
-    const published = await publishFormTemplateApi(currentKey.value)
+    if (!await saveDraft()) return
+    const published = await publishFormTemplateApi(currentKey.value, revision.value)
     meta.version = published.version
     meta.status = published.status
     ElMessage.success(`已发布 v${published.version}`)
@@ -716,7 +732,7 @@ const onPreviewChange = (values: Record<string, unknown>) => {
 
 const submitPreview = async () => {
   try {
-    await createFormInstanceApi({ templateKey: currentKey.value, values: { ...previewValues.value } })
+    await createFormInstanceApi({ templateKey: currentKey.value, version: meta.version, values: { ...previewValues.value } })
     ElMessage.success('已提交为表单实例')
     previewVisible.value = false
   } catch (error) {

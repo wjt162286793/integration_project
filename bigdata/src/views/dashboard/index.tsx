@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import './index.less';
 import { Menu,Button } from 'antd';
-import { menuListType } from './type';
+
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { clearAuthToken, getAuthToken } from '../../../../shared/auth-runtime'
 import { getUserInfoApi, logoutApi } from '@/api'
@@ -10,7 +10,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const Location = useLocation()
 
-  const menuList: menuListType[] = [
+  const menuList = [
     {
       key: 'workbench',
       label: '工作台',
@@ -49,27 +49,12 @@ export default function Dashboard() {
     // },
   ];
 
-  const [selectedKeys, changeSelectedKeys] = useState<string[]>(['workbench'])
+  const selectedKeys = [Location.pathname.split('/').pop() || 'workbench']
+  const menuItemHandler = (item: { key: string }) => navigate('/dashBoard/' + item.key)
 
-  const menuItemHandler = (menuItem: { key: string }) => {
-    navigate(`/dashBoard/${menuItem.key}`);
-    changeSelectedKeys([menuItem.key])
-  };
-
-  const initActiveKey = () => {
-    console.log(Location, '当前路由信息')
-    const pathList = Location.pathname.split('/')
-    const routeName: string = pathList[pathList.length - 1]
-    
-    if (menuList.find(item => item.key === routeName)) {
-      console.log('进来了', routeName)
-      changeSelectedKeys([routeName])
-    }
-    if(Location.pathname === '/dashBoard'){
-      navigate('/dashBoard/workbench')
-    }
-    // const defaultSelectedKeys: string[] = ['workbench'];
-  }
+  useEffect(() => {
+    if (Location.pathname.toLowerCase() === '/dashboard') navigate('/dashBoard/workbench', { replace: true })
+  }, [Location.pathname, navigate])
 
   const isSubAppFlag = window.__POWERED_BY_WUJIE__
 
@@ -95,22 +80,22 @@ export default function Dashboard() {
 
       if (token) {
         try {
-          const response: any = await getUserInfoApi()
+          const response = await getUserInfoApi()
           if (response?.code !== 200 || !response.data?.appRuleList?.includes('bigdata')) {
-            clearAuthToken()
-            if (active) navigate('/login')
+            if ([7001, 7002].includes(response?.code)) clearAuthToken()
+            if (active && !isSubAppFlag) navigate('/login')
             return
           }
         } catch {
-          if (active) navigate('/login')
+          if (active && !isSubAppFlag) navigate('/login')
           return
         }
       }
-      if (active) initActiveKey()
+
     }
     void validateSession()
     return () => { active = false }
-  }, [])
+  }, [isSubAppFlag, navigate])
 
   return (
     <div className='appBox'>

@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Row, Col, Tag, Checkbox, message } from 'antd'
 import { useNavigate } from 'react-router-dom';
-import { Flex, Radio, Card } from 'antd';
+import { Radio, Card, type RadioChangeEvent, type CheckboxProps } from 'antd';
 import type { CheckboxGroupProps } from 'antd/es/checkbox';
 import {
   RightOutlined,
-  CheckCircleFilled,
 } from '@ant-design/icons';
 import './index.less'
 import useAuthCheck from '@/hooks/useAuthCheck'; // 导入登录检查Hook
-import { buyInfoApi, orderApi, cancelOrderApi,payhdApi } from '@/api'
+import { type PaymentOrder, buyInfoApi, orderApi, cancelOrderApi,payhdApi } from '@/api'
 import { useSearchParams } from 'react-router-dom';
 import { getAuthToken } from '../../../../../shared/auth-runtime'
 
@@ -27,7 +26,7 @@ const Index: React.FC = () => {
   const islogin = useAuthCheck()
 
   const [payType, setPayType] = useState('')
-  const changeRadio = (e) => {
+  const changeRadio = (e: RadioChangeEvent) => {
     setPayType(e.target.value)
   }
 
@@ -35,13 +34,13 @@ const Index: React.FC = () => {
 
   const [checked, setChecked] = useState(false);
   const [payLoading, setPayLoading] = useState(false)
-  const onChangeForm = (e) => {
+  const onChangeForm: CheckboxProps["onChange"] = (e) => {
     setChecked(e.target.checked)
   }
 
   const [order, setOrder] = useState(false)
   const [orderLoading, setOrderLoading] = useState(false)
-  const [paySuccess, setPaySuccess] = useState(false)
+
   const orderHandler = async () => {
     if (!payInfo?.id || !payType) {
       messageApi.warning('请先选择支付方式')
@@ -72,94 +71,45 @@ const Index: React.FC = () => {
     }
   }
 
-  const [socket, setSocket] = useState<WebSocket | null>(null);
+  const [payInfo, setPayInfo] = useState<PaymentOrder | null>(null)
+  const payId = searchParams.get('pay_id')
+  const [messageApi, contextHolder] = message.useMessage()
 
   useEffect(() => {
-      if (order === true && payInfo?.status === 'pending') {
-          createWs();
-      } 
-      // else if (socket) {
-      //     socket.close(1000, '订单状态变更');
-      //     setSocket(null);
-      // }
-      // 卸载时清理掉这个ws
-      return () => {
-          if (socket) {
-              socket.close(1000, '组件卸载');
-          }
-      };
-  }, [order])
-  
-  const createWs = () => {
-      const payId = searchParams.get('pay_id');
-      if (!payId) {
-          messageApi.error('缺少支付ID，无法建立连接');
-          return;
+    if (!payId || payInfo?.id !== payId || payInfo.status !== 'pending') return
+    let disposed = false
+    let socket: WebSocket | undefined
+    let retry: number | undefined
+    const connect = () => {
+      const token = getAuthToken()
+      if (disposed || !token) return
+      const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://'
+      const url = import.meta.env.VITE_WS_URL || scheme + location.host
+      const ws = new WebSocket(url + '/pay')
+      socket = ws
+      ws.onopen = () => {
+        if (!disposed) ws.send(JSON.stringify({ id: payId, token }))
       }
-  
-    const wsUrl = import.meta.env.VITE_WS_URL;
-    if (!wsUrl) {
-      messageApi.warning('支付状态推送未配置，可通过页面按钮完成演示支付')
-      return
-    }
-    const newSocket = new WebSocket(`${wsUrl}/pay`);
-
-    setSocket(newSocket);
-  
-      newSocket.onopen = () => {
-          const token = getAuthToken();
-          if (!token) {
-              messageApi.error('登录状态已失效，请重新登录');
-              newSocket.close(1008, 'authentication required');
-              return;
+      ws.onmessage = (event) => {
+        if (disposed) return
+        try {
+          const { id, status } = JSON.parse(event.data)
+          if (id === payId && (status === 'success' || status === 'cancel')) {
+            setPayInfo(previous => previous && previous.id === id ? { ...previous, status } : previous)
           }
-          newSocket.send(JSON.stringify({ id: payId, token }));
-      };
-  
-      newSocket.onmessage = (e) => {
-          try {
-              // ✅ 建议解析JSON格式数据
-              const data = JSON.parse(e.data);
-              if (data.status === 'success') {
-                  setPaySuccess(true);
-              }
-          } catch (error) {
-              // 处理非JSON格式数据
-              if (e.data === 'success') {
-                  setPaySuccess(true);
-              }
-          }
-      };
-  
-      newSocket.onerror = (error) => {
-          messageApi.error('支付状态监听失败，请刷新页面重试');
-      };
-  
-      newSocket.onclose = (event) => {
-          // 根据关闭码判断是否需要重连
-          if (event.code !== 1000 && event.code !== 1008 && order) {
-              // 非正常关闭且订单状态仍为true时重连
-              setTimeout(createWs, 3000);
-          }
-      };
-  };
-
-
-
- 
-
-  useEffect(()=>{
-    if(paySuccess){
-      buyInfoApi({ id: payInfo.id }).then(res => {
-      if (res.code === 200) {
-        setPayInfo(res.data)
-      } else {
+        } catch { messageApi.error('无法解析订单状态') }
       }
-    })
+      ws.onclose = ({ code }) => {
+        if (!disposed && code !== 1000 && code !== 1008) retry = window.setTimeout(connect, 3000)
+      }
     }
-
-  },[paySuccess])
-
+    connect()
+    return () => {
+      disposed = true
+      window.clearTimeout(retry)
+      socket?.close(1000, '结束监听')
+    }
+  }, [payId, payInfo?.id, payInfo?.status, messageApi])
 
   const payHandler = async () => {
     if (!payInfo?.id || payLoading) return
@@ -173,7 +123,7 @@ const Index: React.FC = () => {
       if (res.code === 200) {
         messageApi.success('演示支付成功')
         setPayInfo({ ...payInfo, status: 'success' })
-        setPaySuccess(true)
+
       } else {
         messageApi.error(res.msg || '模拟支付失败，请重试')
       }
@@ -187,19 +137,13 @@ const Index: React.FC = () => {
   const jumptoPortal = () => {
     navigate('/home/buyCoin/fast/portal')
   }
-  const [messageApi, contextHolder] = message.useMessage();
-
-  const [payInfo, setPayInfo] = useState(null)
-
-
   const cancelHandler = () => {
     if (!payInfo?.id) return
     cancelOrderApi({ id: payInfo.id }).then(res => {
       if (res.code === 200) {
         messageApi.success('取消支付')
         setPayInfo(res.data)
-        socket?.close(1000, '订单已取消')
-        setSocket(null)
+
       } else messageApi.error(res.msg || '取消订单失败')
     }).catch(() => messageApi.error('取消订单失败'))
   }
@@ -210,15 +154,16 @@ const Index: React.FC = () => {
 
 
   useEffect(() => {
-    const payId = searchParams.get('pay_id');
+    let current = true
+    setPayInfo(null)
+    if (!payId) return
     buyInfoApi({ id: payId }).then(res => {
-      if (res.code === 200) {
-        setPayInfo(res.data)
-      } else {
-        messageApi.error('该交易单不存在')
-      }
-    })
-  }, [])
+      if (!current) return
+      if (res.code === 200) setPayInfo(res.data)
+      else messageApi.error(res.msg || '该交易单不存在')
+    }).catch(() => { if (current) messageApi.error('加载订单失败') })
+    return () => { current = false }
+  }, [payId, messageApi])
 
   useEffect(() => {
     if (payInfo) {
@@ -308,7 +253,7 @@ const Index: React.FC = () => {
             </>)
           }
           {
-            (payType && order) && (<>
+            (payInfo && payType && order) && (<>
               <h3>订单详情</h3>
               <Row>
                 <Col span={12}>
