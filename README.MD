@@ -33,6 +33,14 @@
 | --- | --- |
 | ![四个子应用入口](docs/images/console.png) | ![交易所市场与自选列表](docs/images/trade.png) |
 
+## 体验带记忆的 AI 助手
+
+[打开 AI 工作台](https://ai.wangjingtao.fun/)，点击“大文件分片上传中断怎么办？”，展开参考资料查看检索片段。刷新后重新打开历史会话。配置 DeepSeek 后可追问“刚才说的超时时间是多少？”。
+
+![AI 工作台的历史会话与项目资料](docs/images/ai-chat.png)
+
+[Vue 流式对话实现](aisystem/src/pages/chatCom.vue) · [后端会话与检索设计](https://github.com/wjt162286793/fastapi_server/blob/master/docs/chat.md)
+
 ## 这个项目能学到什么
 
 - **混合技术栈怎样共享登录？** [宿主注册应用](main/src/app-config.ts)，通过 [Wujie 通信](shared/ui-runtime.ts) 传递主题、语言和会话能力。[认证模块](shared/auth-runtime.ts) 在独立运行时读取本站会话。直接打开另一个域名可能需要重新登录。
@@ -47,7 +55,7 @@
 | [exchange](exchange/) | [交易所](https://trade.wangjingtao.fun/) | 9001 / 9101 | 行情、自选、模拟订单，无真实支付 |
 | [admin](admin/) | [运维管理](https://ops.wangjingtao.fun/) | 9002 / 9102 | 流水线演示、表单设计，不执行真实部署 |
 | [bigdata](bigdata/) | [大数据系统](https://data.wangjingtao.fun/) | 9003 / 9103 | 图表、资产、模型、文件上传 |
-| [aisystem](aisystem/) | [AI 对话](https://ai.wangjingtao.fun/) | 9004 / 9104 | 流式回复与代码高亮，发送消息需要后端配置模型 |
+| [aisystem](aisystem/) | [AI 对话](https://ai.wangjingtao.fun/) | 9004 / 9104 | DeepSeek 多轮对话、知识库原文检索和历史会话 |
 
 ## 快速启动
 
