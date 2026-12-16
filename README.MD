@@ -35,11 +35,19 @@
 
 ## 体验带记忆的 AI 助手
 
-[打开 AI 工作台](https://ai.wangjingtao.fun/)，点击“大文件分片上传中断怎么办？”，展开参考资料查看检索片段。刷新后重新打开历史会话。配置 DeepSeek 后可追问“刚才说的超时时间是多少？”。
+[打开 AI 工作台](https://ai.wangjingtao.fun/) 或从控制台进入 AI 系统。选择「大文件分片上传中断怎么办？」，展开参考资料核对原文。刷新后可从侧栏继续已保存的对话。
+
+| 功能 | 如何验证 |
+| --- | --- |
+| 历史会话 | 新建、切换或删除对话。使用相同账号、浏览器和站点，刷新后恢复最近完成的会话 |
+| DeepSeek 多轮对话 | 配置模型后关闭知识库，追问「刚才提到的超时时间是多少？」。模型输入最多使用最近 8 轮、合计 12000 字符的历史 |
+| 轻量 RAG | 开启项目知识库检索最多 3 个片段，查看来源和原文。未配置模型时提供原文摘录，不调用外部模型 |
+
+[AI 模块说明与开发步骤](aisystem/README.md) · [会话存储、检索和部署](https://github.com/wjt162286793/fastapi_server/blob/master/docs/chat.md)
 
 ![AI 工作台的历史会话与项目资料](docs/images/ai-chat.png)
 
-[Vue 流式对话实现](aisystem/src/pages/chatCom.vue) · [后端会话与检索设计](https://github.com/wjt162286793/fastapi_server/blob/master/docs/chat.md)
+[查看 Vue 流式对话实现](aisystem/src/pages/chatCom.vue)
 
 ## 这个项目能学到什么
 
