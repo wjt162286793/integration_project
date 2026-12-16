@@ -147,6 +147,21 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElDialog, ElEmpty, ElForm, ElFormItem, ElIcon, ElInput, ElOption, ElRadio, ElRadioButton, ElRadioGroup, ElSelect, ElTag } from 'element-plus'
+import { Search, Star, StarFilled } from '@element-plus/icons-vue'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/dialog/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/radio/style/css'
+import 'element-plus/es/components/radio-button/style/css'
+import 'element-plus/es/components/radio-group/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

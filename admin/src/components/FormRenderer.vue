@@ -34,6 +34,9 @@
 </template>
 
 <script setup lang="ts">
+import { ElEmpty, ElIcon } from 'element-plus'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/icon/style/css'
 import { computed, onMounted, reactive } from 'vue'
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue'
 import FieldWidget from './FieldWidget.vue'

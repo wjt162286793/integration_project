@@ -31,6 +31,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElIcon, ElMenu, ElMenuItem, ElMenuItemGroup } from 'element-plus'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/menu/style/css'
+import 'element-plus/es/components/menu-item/style/css'
+import 'element-plus/es/components/menu-item-group/style/css'
 import type { Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {

@@ -95,6 +95,15 @@
 </template>
 
 <script setup lang="ts">
+import { ElDescriptions, ElDescriptionsItem, ElEmpty, ElIcon, ElInput, ElTable, ElTableColumn } from 'element-plus'
+import { Document, Folder, Search } from '@element-plus/icons-vue'
+import 'element-plus/es/components/descriptions/style/css'
+import 'element-plus/es/components/descriptions-item/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/table/style/css'
+import 'element-plus/es/components/table-column/style/css'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listRepositoriesApi, type RepositoryItem } from '@/api/devops'

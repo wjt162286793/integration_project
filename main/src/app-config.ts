@@ -1,6 +1,8 @@
-const appOrigin = (port: number) => {
+// Docker sets the gateway base port. Other builds retain their defaults.
+const basePort = Number(document.documentElement.dataset.appBase || 9000)
+const appOrigin = (offset: number) => {
   const url = new URL(window.location.origin)
-  url.port = String(port)
+  url.port = String(basePort + offset)
   return url.origin
 }
 
@@ -16,7 +18,7 @@ interface listItem {
 const list:listItem[] = [
     {
       name: 'exchange',
-      url: import.meta.env.VITE_EXCHANGE_ENTRY || appOrigin(9001),
+      url: import.meta.env.VITE_EXCHANGE_ENTRY || appOrigin(1),
       cname: '交易所',
       sync: true,
       symbol: '交',
@@ -24,7 +26,7 @@ const list:listItem[] = [
     },
     {
       name: 'bigdata',
-      url: import.meta.env.VITE_BIGDATA_ENTRY || appOrigin(9003),
+      url: import.meta.env.VITE_BIGDATA_ENTRY || appOrigin(3),
       cname: '大数据系统',
       sync: true,
       symbol: '数',
@@ -32,15 +34,15 @@ const list:listItem[] = [
     },
     {
       name: 'aisystem',
-      url: import.meta.env.VITE_AISYSTEM_ENTRY || appOrigin(9004),
-      cname: 'ai系统',
+      url: import.meta.env.VITE_AISYSTEM_ENTRY || appOrigin(4),
+      cname: 'AI 系统',
       sync: true,
       symbol: 'AI',
       description: '使用 AI 对话与智能能力辅助业务工作。'
     },
     {
       name: 'devops',
-      url: import.meta.env.VITE_DEVOPS_ENTRY || appOrigin(9002),
+      url: import.meta.env.VITE_DEVOPS_ENTRY || appOrigin(2),
       cname: '运维管理',
       sync: true,
       symbol: '运',

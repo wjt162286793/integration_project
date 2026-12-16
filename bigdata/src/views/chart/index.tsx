@@ -1,3 +1,6 @@
+import { use } from 'echarts/core'
+import { LineChart, PieChart } from 'echarts/charts'
+import { LegendComponent } from 'echarts/components'
 import type { Overview } from '@/api'
 import { useEffect, useState } from 'react'
 import { Alert, Spin } from 'antd'
@@ -6,6 +9,8 @@ import './index.less'
 import LeftCom from './leftCom'
 import RightCom from './rightCom'
 import MapCom from './mapCom'
+
+use([LineChart, PieChart, LegendComponent])
 
 export default function ChartDashboard() {
   const [overview, setOverview] = useState<Overview | null>(null)

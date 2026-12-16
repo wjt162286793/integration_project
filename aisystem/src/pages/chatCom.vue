@@ -1,9 +1,11 @@
 <template>
   <div class="mainDom">
-    <div style="height: 60px" v-if="!isSubApp"></div>
-    <div class="chatDom" id="chatDom" data-i18n-skip>
-      <div v-if="errorMessage" class="streamError">{{ errorMessage }}</div>
-      <div v-for="(chatItem, chatIndex) in msgList" :key="chatIndex">
+    <header class="chatHeader">
+      <strong>AI 助手</strong>
+      <span role="status">{{ loading ? '正在生成回答' : '文本对话' }}</span>
+    </header>
+    <div class="chatDom" ref="transcript" role="log" aria-label="对话记录" data-i18n-skip>
+      <div v-for="(chatItem, chatIndex) in msgList" :key="chatIndex" v-memo="[chatItem.content]">
         <!--用户 -->
         <div
           v-if="chatItem.type === 'user'"
@@ -37,29 +39,46 @@
           <div class="loadingText">{{ errorMessage || "思考中..." }}</div>
       </div>
     </div>
-    <div class="searchBox">
-      <el-input type="textarea" style="width: 1000px" :rows="4" v-model="msg">
-      </el-input>
-      <img
-        v-if="!loading"
-        src="@/assets/svg/sendBtn.svg"
-        alt=""
-        class="sendBtn"
-        @click="sendMsg"
-      />
-      <img src="@/assets/svg/stop.svg" v-else alt="" class="sendBtn" @click="stopSend" />
-    </div>
+    <footer>
+      <div v-if="errorMessage" class="streamError" role="alert">{{ errorMessage }}</div>
+      <div class="searchBox">
+        <el-input type="textarea" :rows="3" v-model="msg" resize="none"
+          aria-label="输入问题" placeholder="输入问题，Enter 发送，Shift + Enter 换行"
+          @keydown="handleKey" />
+        <button type="button" class="sendBtn" :disabled="!loading && !msg.trim()"
+          :aria-label="loading ? '停止生成' : '发送消息'" @click="loading ? stopSend() : sendMsg()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect v-if="loading" width="12" height="12" x="6" y="6" rx="2" />
+            <path v-else d="M12 19V5m-7 7 7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+    </footer>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { ElInput } from 'element-plus'
+import 'element-plus/es/components/input/style/css'
 import { ref, nextTick, onBeforeUnmount } from "vue";
 import type { Ref } from "vue";
 import MarkdownIt from "markdown-it";
 import MarkdownItAbbr from "markdown-it-abbr";
 import MarkdownItAnchor from "markdown-it-anchor";
 import MarkdownItFootnote from "markdown-it-footnote";
-import MarkdownItHighlightjs from "markdown-it-highlightjs";
+import hljs from 'highlight.js/lib/core'
+import javascript from 'highlight.js/lib/languages/javascript'
+import typescript from 'highlight.js/lib/languages/typescript'
+import python from 'highlight.js/lib/languages/python'
+import sql from 'highlight.js/lib/languages/sql'
+import json from 'highlight.js/lib/languages/json'
+import xml from 'highlight.js/lib/languages/xml'
+import css from 'highlight.js/lib/languages/css'
+import bash from 'highlight.js/lib/languages/bash'
+
+for (const [name, syntax] of Object.entries({ javascript, typescript, python, sql, json, xml, css, bash })) {
+  hljs.registerLanguage(name, syntax)
+}
 import MarkdownItSub from "markdown-it-sub";
 import MarkdownItSup from "markdown-it-sup";
 import MarkdownItTasklists from "markdown-it-task-lists";
@@ -72,7 +91,17 @@ interface MsgItem {
   content: string;
 }
 
-const isSubApp = window.__POWERED_BY_WUJIE__
+const transcript = ref<HTMLDivElement>()
+const handleKey = (event: Event | KeyboardEvent) => {
+  if (!('key' in event) || event.key !== 'Enter' || event.isComposing || event.shiftKey || event.keyCode === 229) return
+  event.preventDefault()
+  if (!loading.value && !event.repeat) sendMsg()
+}
+function scrollToLatest(force = false) {
+  const el = transcript.value
+  if (!el || (!force && el.scrollHeight - el.scrollTop - el.clientHeight > 70)) return
+  nextTick(() => { el.scrollTop = el.scrollHeight })
+}
 
 const msg: Ref<string> = ref("");
 const message: Ref<string> = ref("");
@@ -80,13 +109,16 @@ const text: Ref<string> = ref("");
 
 const markdownRender = new MarkdownIt({
   html: false,
+  highlight(code, language) {
+    if (!language || !hljs.getLanguage(language)) return ''
+    return hljs.highlight(code, { language, ignoreIllegals: true }).value
+  },
   linkify: true,
   typographer: true,
 })
   .use(MarkdownItAbbr)
   .use(MarkdownItAnchor)
   .use(MarkdownItFootnote)
-  .use(MarkdownItHighlightjs)
   .use(MarkdownItSub)
   .use(MarkdownItSup)
   .use(MarkdownItTasklists)
@@ -95,7 +127,7 @@ const markdownRender = new MarkdownIt({
 const msgList: Ref<MsgItem[]> = ref([
   {
     type: "ai",
-    content: "你好啊,您可以提问我一些问题(暂时只支持纯文本哦)",
+    content: "你好，今天想讨论什么？",
   },
 ]);
 
@@ -137,6 +169,7 @@ const sendMsg = () => {
     type: "user",
     content: message.value,
   });
+  scrollToLatest(true)
   msg.value = "";
   loading.value = true;
   streamFinished.value = false;
@@ -200,10 +233,7 @@ const sendMsg = () => {
       const parsed = JSON.parse(payload);
       if (typeof parsed.content === "string") {
         text.value += parsed.content;
-        nextTick(() => {
-          const chatDom = document.getElementById("chatDom");
-          if (chatDom) chatDom.scrollTop = chatDom.scrollHeight;
-        });
+        scrollToLatest();
       }
     };
 
@@ -230,6 +260,7 @@ const sendMsg = () => {
     if (streamController.value !== controller) return
     if (error instanceof DOMException && error.name === "AbortError") return;
     errorMessage.value = error instanceof Error ? error.message : "AI请求失败，请稍后重试";
+    if (!msg.value && !text.value) msg.value = message.value;
     finishStream();
   });
 };
@@ -245,117 +276,88 @@ const renderMdText = (text: string) => {
 </script>
 <style lang="less" scoped>
 .mainDom {
-  font-size: 14px;
-  width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column;
+  height: 100vh;
+  height: var(--workspace-height, 100dvh);
+  color: var(--app-ink);
+  background: #f6f8fc;
+  font-size: 15px;
 }
-.chatDom {
-  width: min(1000px, calc(100% - 32px));
-  margin: 32px auto;
-  height: min(700px, calc(100vh - 260px));
-  min-height: 260px;
-  overflow: auto;
+.chatHeader, footer, .chatDom {
+  box-sizing: border-box;
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding: 18px clamp(14px, 3vw, 28px);
 }
-.searchBox {
-  width: min(1000px, calc(100% - 32px));
-  margin: auto;
-    border: 1px solid color-mix(in srgb, var(--app-primary) 35%, white);
-  border-radius: 8px;
-  position: relative;
-  .sendBtn {
-    position: absolute;
-    right: 16px;
-    top: 32px;
-    cursor: pointer;
-  }
-  :deep(.el-textarea__inner) {
-    padding-right: 56px !important;
-  }
+.chatHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--app-line);
+  strong { font-size: 18px; }
+  span { color: var(--app-muted); font-size: 13px; }
 }
-
+.chatDom { flex: 1; min-height: 0; overflow-y: auto; }
 .chatItem {
   display: flex;
   align-items: flex-start;
-  margin-bottom: 16px;
-  min-width: 50px;
-  min-height: 30px;
-  position: relative;
-  .chatContent {
-    white-space: pre-wrap; /* 保留换行符并允许自动换行 */
-    overflow-wrap: break-word; /* 处理长单词 */
-    word-break: break-all; /* 强制换行（可选） */
-
-    /* 添加列表样式恢复 */
-    :deep(ol),
-    :deep(ul) {
-      list-style-type: initial;
-      padding-left: 2em;
-    }
-
-    :deep(li) {
-      list-style-position: inside;
-    }
-
-    :deep(h1) {
-      font-size: 24px;
-      line-height: 48px;
-      font-weight: 800;
-    }
-    :deep(h2) {
-      font-size: 22px;
-      line-height: 42px;
-      font-weight: 700;
-    }
-    :deep(h3) {
-      font-size: 20px;
-      line-height: 36px;
-      font-weight: 600;
-    }
-    :deep(h4) {
-      width: 500px;
-    }
-    :deep(a) {
-      color: var(--app-primary);
-      line-height: 20px;
-    }
-    :deep(p) {
-      line-height: 20px;
-    }
-  }
-  .loadingText {
-    position: absolute;
-    left: 48px;
-    bottom: -32px;
-    padding: 4px 8px;
-    background: #eee;
-  }
+  gap: 10px;
+  margin: 8px 0 22px;
+  img { width: 32px; height: 32px; }
 }
-.streamError {
-  margin-bottom: 12px;
-  color: #b42318;
-  text-align: center;
+.chatContent {
+  background: white;
+  border: 1px solid var(--app-line);
+  padding: 12px 16px;
+  border-radius: 4px 16px 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 86%;
+  :deep(pre), :deep(table) { display: block; overflow-x: auto; }
+  :deep(pre) { padding: 14px; background: #f6f8fc; border-radius: 8px; }
+  :deep(img) { max-width: 100%; }
+  :deep(ul), :deep(ol) { padding-left: 1.6em; list-style: revert; }
+  :deep(a) { color: var(--app-primary); text-decoration: underline; }
+  :deep(p + p) { margin-top: .7em; }
 }
 .chatItem_user {
   justify-content: flex-end;
   .chatContent {
-    padding: 16px;
-    border-radius: 8px;
     background: var(--app-primary);
-    max-width: 900px;
-    line-height: 14px;
+    color: white;
+    border-radius: 16px 4px 16px 16px;
+    border: 0;
+    white-space: pre-wrap;
   }
 }
-.chatItem_ai {
-  .chatContent {
-    padding: 16px;
-    box-shadow: 1px 1px 6px 6px #eee;
-    border-radius: 8px;
-    max-width: 900px;
-    line-height: 14px;
-  }
+.loadingText { font-size: 13px; color: var(--app-muted); }
+.chatContent + .loadingText { display: none; }
+.streamError { color: #ae291b; margin-bottom: 12px; }
+.searchBox {
+  position: relative;
+  border: 1px solid var(--app-line);
+  border-radius: 16px;
+  background: white;
+  padding: 12px 52px 12px 12px;
+  box-shadow: 0 4px 18px #22365a0a;
+  &:focus-within { border-color: var(--app-primary); box-shadow: 0 0 0 3px var(--app-ring); }
+  :deep(.el-textarea__inner) { box-shadow: none; font-size: 16px; }
+}
+.sendBtn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: var(--app-primary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  &:disabled { opacity: .45; cursor: not-allowed; }
 }
 </style>
-// 首先在文件开头导入nextTick
-import { nextTick } from 'vue';

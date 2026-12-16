@@ -85,6 +85,12 @@
 </template>
 
 <script setup lang="ts">
+import { ElEmpty, ElTable, ElTableColumn, ElTag, ElTree } from 'element-plus'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/table/style/css'
+import 'element-plus/es/components/table-column/style/css'
+import 'element-plus/es/components/tag/style/css'
+import 'element-plus/es/components/tree/style/css'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {

@@ -37,12 +37,18 @@ export default defineConfig(({ mode }) => {
         }
       }
     },
-    // 添加生产环境构建配置
     build: {
-      // 确保环境变量被正确注入
       rollupOptions: {
-        // 其他配置...
-      }
-    }
+        output: {
+          // Keep graph rendering dependencies on lazy routes and cache them across page edits.
+          manualChunks(id) {
+            if (id.includes('/node_modules/zrender/')) return 'chart-renderer'
+            if (id.includes('/node_modules/@antv/x6-common/')) return 'graph-utils'
+            if (id.includes('/node_modules/@antv/x6-geometry/')) return 'graph-geometry'
+            if (id.includes('/node_modules/@antv/x6/')) return 'graph-core'
+          },
+        },
+      },
+    },
   }
 })

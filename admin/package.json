@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json",
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "vue-tsc -b && vite build && node ../shared/compress.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

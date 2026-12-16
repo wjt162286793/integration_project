@@ -12,10 +12,17 @@
         :key="item.name"
         class="app-card"
         type="button"
+        @pointerenter="prepareConnection(item.url)"
+        @focus="prepareConnection(item.url)"
         @click="openApplication(item)"
       >
         <span class="app-card-heading">
-          <span class="app-card-icon" :class="`app-card-icon-${item.name}`">{{ item.symbol }}</span>
+          <span class="app-card-icon" :class="`app-card-icon-${item.name}`">
+            <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none"
+                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path :d="icons[item.name]" />
+            </svg>
+          </span>
           <span class="app-card-arrow" aria-hidden="true">↗</span>
         </span>
         <span class="app-card-title">{{ item.cname }}</span>
@@ -31,11 +38,27 @@ import { useRouter } from 'vue-router'
 import registry from '@/app-config'
 import { computed } from 'vue'
 import { userStore } from '@/store'
+const icons: Record<string, string> = {
+  exchange: 'M3 19h18M6 15V9m6 6V5m6 10v-3M3 8l7-5 6 5 5-4',
+  bigdata: 'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+  aisystem: 'M10 4Q10 12 2 13q8 1 8 9 1-8 9-9-8-1-9-9ZM19 2v6m-3-3h6',
+  devops: 'M4 4h16v12H4zM8 8l2 2-2 2m5 0h3m-4 4v4m-4 0h8',
+}
 const applications = computed(() => registry.filter(item =>
   item.name === 'devops' || userStore().user?.appRuleList.includes(item.name)))
 import type { listItem } from '@/types'
 
 const router = useRouter()
+
+function prepareConnection(url: string) {
+  const origin = new URL(url, window.location.href).origin
+  if (origin === location.origin || document.querySelector('link[rel="preconnect"][href="' + origin + '"]')) return
+  const link = document.createElement('link')
+  link.rel = 'preconnect'
+  link.crossOrigin = 'anonymous'
+  link.href = origin
+  document.head.appendChild(link)
+}
 
 const openApplication = (item: listItem) => {
   router.push({ name: item.name })
@@ -72,7 +95,7 @@ const openApplication = (item: listItem) => {
 
 .console-description {
   margin-top: 8px;
-  color: #78869a;
+  color: var(--app-muted);
   font-size: 14px;
   line-height: 1.7;
 }
@@ -85,10 +108,10 @@ const openApplication = (item: listItem) => {
 
 .app-card {
   display: flex;
-  min-height: 190px;
+  min-height: 216px;
   flex-direction: column;
   align-items: flex-start;
-  padding: 18px;
+  padding: 22px;
   border: 1px solid #e5eaf2;
   border-radius: 14px;
   background: #fff;
@@ -98,7 +121,7 @@ const openApplication = (item: listItem) => {
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-.app-card:hover {
+.app-card:hover, .app-card:focus-visible {
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--app-primary) 42%, white);
   box-shadow: 0 14px 32px rgba(27, 46, 78, 0.09);
@@ -152,8 +175,8 @@ const openApplication = (item: listItem) => {
 
 .app-card-description {
   margin-top: 7px;
-  color: #78869a;
-  font-size: 12px;
+  color: var(--app-muted);
+  font-size: 14px;
   line-height: 1.6;
 }
 

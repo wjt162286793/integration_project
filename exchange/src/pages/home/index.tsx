@@ -28,7 +28,8 @@ const Index: React.FC = () => {
 
     const navigate = useNavigate();
     const [loadChild, setLoadChild] = useState(false)
-    const [isRegister, setIsRegister] = useState(false)
+    const [authForm] = Form.useForm()
+  const [isRegister, setIsRegister] = useState(false)
     const [authLoading, setAuthLoading] = useState(false)
 
 
@@ -69,6 +70,7 @@ const Index: React.FC = () => {
 
 
 const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
+        if (authLoading) return
         setAuthLoading(true)
         try {
             const response = isRegister
@@ -126,7 +128,10 @@ const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
                         <p>{isRegister ? '注册后即可使用已开放的业务应用。' : '使用集成平台账号安全登录。'}</p>
                     </div>
                 }
-                closable={{ 'aria-label': 'Custom Close Button' }}
+                closable={!authLoading}
+                maskClosable={!authLoading}
+                keyboard={!authLoading}
+                afterClose={() => authForm.resetFields()}
                 open={reduxData.loginModalFlagHandler}
                 onOk={handleOk}
                 onCancel={handleCancel}
@@ -135,12 +140,15 @@ const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
                 className="exchange-auth-modal"
             >
                 <Form
+          form={authForm}
+          disabled={authLoading}
+          aria-busy={authLoading}
                     name="basic"
                     className="exchange-auth-form"
                     layout="vertical"
                     initialValues={{}}
                     onFinish={onFinish}
-                    autoComplete="off"
+                    scrollToFirstError
                 >
                     {isRegister && (
                       <Form.Item<FieldType>
@@ -207,7 +215,10 @@ const onFinish: FormProps<FieldType>['onFinish'] = async (values) => {
                         </Button>
                     </Form.Item>
                 </Form>
-                <Button className="exchange-auth-switch" type="link" onClick={() => setIsRegister((value) => !value)}>
+                <Button className="exchange-auth-switch" type="link" disabled={authLoading} onClick={() => {
+          authForm.resetFields(['password', 'confirmPassword'])
+          setIsRegister(value => !value)
+        }}>
                     {isRegister ? '已有账号？返回登录' : '还没有账号？立即注册'}
                 </Button>
                 <p className="auth-security-note">登录凭证与集成平台及其他业务系统共用。</p>

@@ -10,6 +10,7 @@
           :style="{ '--theme-color': item.color }"
           type="button"
           :aria-label="item.label"
+          :aria-pressed="uiPreferences.theme === item.key"
           :title="item.label"
           @click="changeTheme(item.key)"
         />
@@ -101,7 +102,7 @@
           :model="loginForm"
           :rules="loginRules"
           class="login-form"
-          @submit.prevent="handleLogin"
+          :disabled="loading" :aria-busy="loading" @submit.prevent="handleLogin"
         >
           <el-form-item v-if="isRegister" prop="displayName">
             <label class="field-label" for="register-display-name">姓名</label>
@@ -157,10 +158,10 @@
           </el-button>
         </el-form>
 
-        <el-button class="auth-switch" link @click="toggleMode">
+        <el-button class="auth-switch" link :disabled="loading" @click="toggleMode">
           {{ isRegister ? '已有账号？返回登录' : '还没有账号？立即注册' }}
         </el-button>
-        <p class="login-help">如无法登录，请联系系统管理员</p>
+        <p class="login-help">{{ isRegister ? '密码长度为 8 至 128 位' : '登录信息加密提交' }}</p>
       </div>
       <div class="login-copyright">© 2026 集成平台 · INTEGRATION WORKSPACE</div>
     </section>
@@ -168,12 +169,18 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/input/style/css'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { initializeDefaultAssetsApi, loginApi, registerApi } from '@/api'
 import { userStore } from '@/store'
-import { getUiPreferences, setUiPreferences, themes } from '@/ui-preferences'
+import { onBeforeUnmount } from 'vue'
+import { getUiPreferences, setUiPreferences, subscribeUiPreferences, themes } from '@/ui-preferences'
 import type { UiLocale, UiTheme } from '@/ui-preferences'
 import { setAuthToken } from '../../../shared/auth-runtime'
 
@@ -182,19 +189,18 @@ const loginFormRef = ref<FormInstance>()
 const loading = ref(false)
 const isRegister = ref(false)
 const uiPreferences = ref(getUiPreferences())
+onBeforeUnmount(subscribeUiPreferences(next => { uiPreferences.value = next }))
 const themeOptions = (Object.entries(themes) as [UiTheme, { label: string; color: string }][]).map(
   ([key, value]) => ({ key, ...value })
 )
 
 const changeTheme = (theme: UiTheme) => {
   setUiPreferences({ theme })
-  uiPreferences.value = getUiPreferences()
 }
 
 const toggleLocale = () => {
   const locale: UiLocale = uiPreferences.value.locale === 'zh-CN' ? 'en-US' : 'zh-CN'
   setUiPreferences({ locale })
-  uiPreferences.value = getUiPreferences()
 }
 
 const loginForm = reactive({
@@ -233,6 +239,9 @@ const loginRules = computed<FormRules>(() => ({
 }))
 
 const toggleMode = () => {
+  if (loading.value) return
+  loginForm.password = ''
+  loginForm.confirmPassword = ''
   isRegister.value = !isRegister.value
   loginFormRef.value?.clearValidate()
 }
@@ -277,7 +286,7 @@ const handleLogin = async () => {
       }
     }
     ElMessage.success(isRegister.value ? '注册成功，已为你登录' : '登录成功')
-    await router.push('/portal')
+    await router.replace({ name: 'console' })
   } catch {
     ElMessage.error('登录暂时不可用，请检查网络后重试')
   } finally {
@@ -705,7 +714,7 @@ const handleLogin = async () => {
 
 .login-help {
   margin-top: 12px;
-  color: #9aa4b3;
+  color: var(--app-muted);
   font-size: 12px;
   text-align: center;
 }

@@ -21,6 +21,7 @@ import applications from '@/app-config'
 const url = applications.find(app => app.name === 'bigdata')!.url
 
 const wujieProps = createUiBridgeProps({
+  getFileOrigin: () => window.location.origin,
   fetch: (url: string, options: RequestInit) => {
     return window.fetch(url, options);
   },

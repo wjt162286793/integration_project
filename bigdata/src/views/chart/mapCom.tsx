@@ -1,8 +1,14 @@
 import type { Overview } from '@/api'
 import React, { useEffect, useRef } from 'react'
-import * as echarts from 'echarts';
+import * as echarts from 'echarts/core'
+import { MapChart, EffectScatterChart, LinesChart } from 'echarts/charts'
+import { GeoComponent } from 'echarts/components'
+import './charts'
 import {registerMapHandler} from '@/global/china'
-    const points = [
+
+echarts.use([MapChart, EffectScatterChart, LinesChart, GeoComponent])
+registerMapHandler(echarts)
+const points = [
   { value: [118.8062, 31.9208], itemStyle: { color: "#4ab2e5" } },
   { value: [127.9688, 45.368], itemStyle: { color: "#4fb6d2" } },
   { value: [110.3467, 41.4899], itemStyle: { color: "#52b9c7" } },
@@ -323,7 +329,6 @@ const MapCom:React.FC<{ overview: Overview['map'] }> = ({ overview })=> {
 
 useEffect(()=>{
   if (!containerRef.current) return
-  registerMapHandler(echarts)
   const chart = echarts.init(containerRef.current, 'dark')
   const series = option.series.map((item, index) => {
     if (index === 1) return { ...item, data: overview?.points || [] }

@@ -123,12 +123,12 @@ const RouterCom: React.FC = () => {
     <Router>
       <Suspense fallback={<LoadingCom></LoadingCom>}>
         <Routes>
-          <Route path="/" element={<Navigate to="/dashBoard" replace />} />
+          <Route path="/" element={<Navigate to="/dashBoard/workbench" replace />} />
           {routeList.map((item, index) => (
             <Route key={index} path={item.path} element={item.element}>
               {item.children &&
                 item.children.map((val, ind) => (
-                  <Route key={ind} path={val.path} element={val.element} />
+                  <Route key={ind} path={val.path} element={<Suspense fallback={<LoadingCom />}>{val.element}</Suspense>} />
                 ))}
             </Route>
           ))}

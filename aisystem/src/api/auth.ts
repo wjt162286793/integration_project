@@ -1,3 +1,5 @@
+import { apiBase } from '../../../shared/api-runtime'
+import { sealCredentials } from '../../../shared/credentials'
 import request from '@/utils/request'
 
 export interface AuthUser {
@@ -14,14 +16,14 @@ export interface AuthResponse {
   data: AuthUser
 }
 
-export const loginApi = (data: { account: string; password: string }): Promise<AuthResponse> =>
+export const loginApi = async (data: { account: string; password: string }): Promise<AuthResponse> =>
   request({
     url: '/auth/login',
     method: 'post',
-    data: { ...data, appName: 'aisystem' },
+    data: await sealCredentials(apiBase('aisystem'), '/auth/login', { ...data, appName: 'aisystem' }),
   }) as unknown as Promise<AuthResponse>
 
-export const registerApi = (data: {
+export const registerApi = async (data: {
   account: string
   password: string
   displayName?: string
@@ -29,7 +31,7 @@ export const registerApi = (data: {
   request({
     url: '/auth/register',
     method: 'post',
-    data,
+    data: await sealCredentials(apiBase('aisystem'), '/auth/register', data),
   }) as unknown as Promise<AuthResponse>
 
 export const initializeDefaultAssetsApi = () =>

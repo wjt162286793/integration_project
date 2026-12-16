@@ -1,6 +1,6 @@
 import React,{ useEffect } from 'react'
 import { Col, Row  } from 'antd';
-import * as echarts from 'echarts';
+import * as echarts from '../chart/charts';
 
 
 
@@ -135,7 +135,12 @@ const ModeCom: React.FC = () => {
       chart.setOption(option)
       return chart
     })
-    return () => charts.forEach(chart => chart.dispose())
+    const observer = new ResizeObserver(() => charts.forEach(chart => chart.resize()))
+    charts.forEach(chart => observer.observe(chart.getDom()))
+    return () => {
+      observer.disconnect()
+      charts.forEach(chart => chart.dispose())
+    }
   }, [])
 
     return (

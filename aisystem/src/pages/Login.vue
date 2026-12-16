@@ -12,7 +12,7 @@
         {{ isRegister ? '注册一次，即可访问已开放的业务应用。' : '使用集成平台账号安全登录，继续你的工作。' }}
       </p>
 
-      <el-form ref="formRef" :model="form" :rules="rules" class="auth-form" @submit.prevent="submit">
+      <el-form ref="formRef" :model="form" :rules="rules" class="auth-form" :disabled="loading" :aria-busy="loading" @submit.prevent="submit">
         <el-form-item v-if="isRegister" prop="displayName">
           <label class="field-label" for="ai-display-name">显示名称</label>
           <el-input id="ai-display-name" v-model="form.displayName" placeholder="请输入显示名称" autocomplete="name" size="large" />
@@ -56,7 +56,7 @@
         </el-button>
       </el-form>
 
-      <el-button class="mode-switch" link @click="toggleMode">
+      <el-button class="mode-switch" link :disabled="loading" @click="toggleMode">
         {{ isRegister ? '已有账号？返回登录' : '还没有账号？立即注册' }}
       </el-button>
       <p class="security-note">密码采用安全哈希存储，所有业务系统共用统一登录凭证。</p>
@@ -65,6 +65,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/input/style/css'
 import { computed, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { initializeDefaultAssetsApi, loginApi, registerApi } from '@/api/auth'
@@ -112,15 +117,18 @@ const rules = computed<FormRules>(() => ({
 }))
 
 const toggleMode = () => {
+  if (loading.value) return
+  form.password = ''
+  form.confirmPassword = ''
   isRegister.value = !isRegister.value
   formRef.value?.clearValidate()
 }
 
 const submit = async () => {
   if (!formRef.value || loading.value) return
+  loading.value = true
   try {
-    await formRef.value.validate()
-    loading.value = true
+    if (!await formRef.value.validate().catch(() => false)) return
     const response = isRegister.value
       ? await registerApi({
           account: form.account,

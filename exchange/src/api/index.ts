@@ -1,3 +1,5 @@
+import { apiBase } from '../../../shared/api-runtime'
+import { sealCredentials } from '../../../shared/credentials'
 import request from '@/utils/request'
 
 
@@ -24,19 +26,19 @@ const assetLedger = '/exchange/account/ledger'
 const spotOrders = '/exchange/account/orders'
 
 
-export const loginApi = (data: Record<string, unknown>) => {
+export const loginApi = async (data: { account: string; password: string }) => {
     return request<UserInfo>({
         url: login,
         method: 'post',
-        data: { ...data, appName: 'exchange' }
+        data: await sealCredentials(apiBase('exchange'), '/auth/login', { ...data, appName: 'exchange' })
     })
 }
 
-export const registerApi = (data: { account: string; password: string; displayName?: string }) => {
+export const registerApi = async (data: { account: string; password: string; displayName?: string }) => {
     return request<UserInfo>({
         url: register,
         method: 'post',
-        data
+        data: await sealCredentials(apiBase('exchange'), '/auth/register', data)
     })
 }
 

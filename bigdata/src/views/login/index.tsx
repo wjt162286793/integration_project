@@ -21,11 +21,11 @@ interface LoginFormData {
   password: string;
   displayName?: string;
   confirmPassword?: string;
-  remember: boolean;
 }
 
 const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
+  const [authForm] = Form.useForm()
   const [isRegister, setIsRegister] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
   const navigate = useNavigate()
@@ -34,6 +34,7 @@ const LoginPage: React.FC = () => {
   const isSubAppFlag = globalText.isSubAppFlag
 
   const onFinish = async (values: LoginFormData) => {
+    if (loading) return
     setLoading(true);
     try {
       const response = isRegister
@@ -103,10 +104,13 @@ const LoginPage: React.FC = () => {
         </div>
  
         <Form
+          form={authForm}
+          disabled={loading}
+          aria-busy={loading}
           name="normal_login"
           className="loginForm"
           layout="vertical"
-          initialValues={{ remember: true }}
+          scrollToFirstError
           onFinish={onFinish}
           preserve={false}
         >
@@ -196,7 +200,10 @@ const LoginPage: React.FC = () => {
             </Button>
           </Form.Item>
         </Form>
-        <Button className="modeSwitch" type="link" onClick={() => setIsRegister((value) => !value)}>
+        <Button className="modeSwitch" type="link" disabled={loading} onClick={() => {
+          authForm.resetFields(['password', 'confirmPassword'])
+          setIsRegister(value => !value)
+        }}>
           {isRegister ? '已有账号？返回登录' : '还没有账号？立即注册'}
         </Button>
         <p className="securityNote">登录凭证与集成平台及其他业务系统共用。</p>

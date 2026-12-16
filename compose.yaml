@@ -1,0 +1,90 @@
+name: integration-platform
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_SECRET:?Run start-docker.ps1 first}
+      MYSQL_DATABASE: integration
+      MYSQL_USER: integration
+      MYSQL_PASSWORD: ${DB_APP_SECRET:?Run start-docker.ps1 first}
+      TZ: Asia/Shanghai
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u integration integration -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 30s
+
+  cache:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${CACHE_SECRET:?Run start-docker.ps1 first}
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - cache:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: ../fastapi_server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      DATABASE_URL: mysql+aiomysql://integration:${DB_APP_SECRET}@db:3306/integration?charset=utf8mb4
+      REDIS_URL: redis://cache:6379/0
+      REDIS_PASSWORD: ${CACHE_SECRET}
+      AUTH_TOKEN_SECRET: ${LEGACY_SECRET:?Run start-docker.ps1 first}
+      JWT_SECRET_KEY: ${JWT_SECRET:?Run start-docker.ps1 first}
+      AI_API_KEY: ${DOCKER_AI_API_KEY:-}
+      AI_BASE_URL: ${DOCKER_AI_BASE_URL:-https://api.deepseek.com/v1}
+      AI_MODEL: ${DOCKER_AI_MODEL:-deepseek-chat}
+      CORS_ORIGINS: http://localhost:9100,http://127.0.0.1:9100
+    volumes:
+      - uploads:/srv/public/uploadFile
+    ports:
+      - "127.0.0.1:8151:8051"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8051/auth/public-key',timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ASSETS: ${FRONTEND_ASSETS:-source}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9100:9100"
+      - "127.0.0.1:9101:9101"
+      - "127.0.0.1:9102:9102"
+      - "127.0.0.1:9103:9103"
+      - "127.0.0.1:9104:9104"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9100/mainapi/auth/public-key >/dev/null && wget -qO- http://127.0.0.1:9100/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  database:
+  cache:
+  uploads:

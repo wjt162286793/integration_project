@@ -108,6 +108,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElIcon, ElProgress, ElTag } from 'element-plus'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/progress/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

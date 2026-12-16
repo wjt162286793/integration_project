@@ -1,3 +1,4 @@
+import { sealCredentials } from '../../../shared/credentials'
 import request from '@/utils/request'
 const api_url = '/mainapi'
 
@@ -29,19 +30,19 @@ export const testApi = ()=>{
         method:'GET'
     })
 }
-export const loginApi = (data: { account: string; password: string; appName?: string }): Promise<ApiResponse<AuthUser>> => {
+export const loginApi = async (data: { account: string; password: string; appName?: string }): Promise<ApiResponse<AuthUser>> => {
     return request({
         url:`${api_url}${api.login}`,
         method:'POST',
-        data
+        data: await sealCredentials(api_url, '/auth/login', data)
     }) as unknown as Promise<ApiResponse<AuthUser>>
 }
 
-export const registerApi = (data: { account: string; password: string; displayName?: string }): Promise<ApiResponse<AuthUser>> => {
+export const registerApi = async (data: { account: string; password: string; displayName?: string }): Promise<ApiResponse<AuthUser>> => {
     return request({
         url:`${api_url}${api.register}`,
         method:'POST',
-        data
+        data: await sealCredentials(api_url, '/auth/register', data)
     }) as unknown as Promise<ApiResponse<AuthUser>>
 }
 

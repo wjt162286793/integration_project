@@ -1,3 +1,4 @@
+import { sealCredentials } from '../../../shared/credentials'
 import axios from 'axios'
 
 export interface DevopsUser {
@@ -14,13 +15,14 @@ export interface AuthResponse {
   data: DevopsUser
 }
 
+const baseURL = window.$wujie?.props ? '/mainapi' : '/api'
 const request = axios.create({
-  baseURL: window.$wujie?.props ? '/mainapi' : '/api',
+  baseURL,
   timeout: 8000,
 })
 
 export const loginDevopsApi = async (account: string, password: string): Promise<AuthResponse> => {
-  const response = await request.post<AuthResponse>('/devops/login', { account, password })
+  const response = await request.post<AuthResponse>('/devops/login', await sealCredentials(baseURL, '/devops/login', { account, password }))
   return response.data
 }
 

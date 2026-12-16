@@ -1,3 +1,5 @@
+import { apiBase } from '../../../shared/api-runtime'
+import { sealCredentials } from '../../../shared/credentials'
 import request from '@/utils/request'
 
 
@@ -9,19 +11,19 @@ const savehashTofile = '/bigdata/savehashTofile'
 const deleteFile = '/bigdata/deleteFile'
 const bigdata = '/bigdata'
 
-export const loginApi = (data: { account: string; password: string }) => {
+export const loginApi = async (data: { account: string; password: string }) => {
     return request<UserInfo>({
         url: login,
         method: 'post',
-        data: { ...data, appName: 'bigdata' }
+        data: await sealCredentials(apiBase('bigdata'), '/auth/login', { ...data, appName: 'bigdata' })
     })
 }
 
-export const registerApi = (data: { account: string; password: string; displayName?: string }) => {
+export const registerApi = async (data: { account: string; password: string; displayName?: string }) => {
     return request<UserInfo>({
         url: register,
         method: 'post',
-        data
+        data: await sealCredentials(apiBase('bigdata'), '/auth/register', data)
     })
 }
 

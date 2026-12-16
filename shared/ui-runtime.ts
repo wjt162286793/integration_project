@@ -19,6 +19,7 @@ export type UiSubAppNavigator = (item: UiSubAppNavigationItem) => void
 
 type UiListener = (preferences: UiPreferences) => void
 type UiBridge = AuthBridge & {
+  getFileOrigin?: () => string
   getUiPreferences?: () => UiPreferences
   subscribeUiPreferences?: (listener: UiListener) => () => void
   registerSubAppNavigation?: (
@@ -38,12 +39,18 @@ declare global {
 
 export const themes: Record<UiTheme, { label: string; color: string; darkColor: string }> = {
   ocean: { label: '海蓝', color: '#356be8', darkColor: '#2c59c6' },
-  jade: { label: '青玉', color: '#0f9f8f', darkColor: '#0a7d70' },
+  jade: { label: '青玉', color: '#087d70', darkColor: '#066257' },
   violet: { label: '雅紫', color: '#7955d9', darkColor: '#6042b0' },
 }
 
 export const translations: Record<string, string> = {
   集成平台: 'Integration Platform',
+  '正在退出': 'Signing out',
+  '正在创建账户': 'Creating account',
+  '登录请求无效或已过期，请重新提交': 'Login request expired. Please try again.',
+  'AI 系统': 'AI Workspace',
+  '停止生成': 'Stop generating',
+  '输入问题，Enter 发送，Shift + Enter 换行': 'Ask a question. Enter to send, Shift + Enter for a new line.',
   控制台: 'Console',
   '打开应用': 'Open App',
   '从这里进入已接入的业务应用，所有工作都从一个入口开始。': 'Open connected business applications from one place.',
@@ -190,7 +197,10 @@ export const translations: Record<string, string> = {
   交易所: 'Exchange',
   大数据系统: 'Big Data',
   大数据: 'Big Data',
-  ai系统: 'AI System',
+  '登录信息加密提交': 'Login details are encrypted before submission',
+  'AI 助手': 'AI Assistant',
+  '正在生成回答': 'Generating a reply',
+  文本对话: 'Text chat',
   AI系统: 'AI System',
   运维管理: 'DevOps',
   应用导航: 'Applications',
@@ -557,33 +567,21 @@ const applyTheme = (theme: UiTheme): void => {
   root.style.setProperty('--app-primary', color)
   root.style.setProperty('--el-color-primary', color)
   root.style.setProperty('--el-color-primary-dark-2', darkColor)
-  root.style.setProperty('--ant-color-primary', color)
-  root.style.setProperty('--ant-primary-color', color)
-
-  let style = document.getElementById('integration-ui-theme') as HTMLStyleElement | null
-  if (!style) {
-    style = document.createElement('style')
-    style.id = 'integration-ui-theme'
-    document.head.append(style)
+  root.style.setProperty('--app-primary-strong', darkColor)
+  for (const level of [3, 5, 7, 8, 9]) {
+    root.style.setProperty('--el-color-primary-light-' + level,
+      'color-mix(in srgb, ' + color + ' ' + (100 - level * 10) + '%, white)')
   }
-
-  style.textContent = `
-    :root { --el-color-primary: ${color}; --app-primary: ${color}; --ant-color-primary: ${color}; }
-    .ant-btn-primary, .ant-switch-checked, .ant-checkbox-checked .ant-checkbox-inner,
-    .ant-radio-checked .ant-radio-inner, .ant-slider-track, .ant-pagination-item-active,
-    .ant-menu-item-selected, .ant-tabs-ink-bar { background-color: ${color} !important; border-color: ${color} !important; }
-    .ant-btn-primary { color: #fff !important; }
-    .ant-tabs-tab-active .ant-tabs-tab-btn,
-    .ant-checkbox-checked .ant-checkbox-inner, .ant-radio-checked .ant-radio-inner { color: ${color} !important; }
-    .ant-pagination-item-active a { color: #fff !important; }
-    .ant-menu-dark .ant-menu-item-selected, .ant-menu-dark .ant-menu-submenu-selected,
-    .ant-menu-dark .ant-menu-item-selected a { color: #fff !important; }
-    .ant-menu-dark .ant-menu-item:hover, .ant-menu-dark .ant-menu-submenu-title:hover { color: #fff !important; }
-    .activeMenuItem, .el-menu-item.is-active { color: ${color} !important; }
-    .el-menu-item.is-active { background-color: color-mix(in srgb, ${color} 15%, transparent) !important; }
-    .el-button--primary { --el-button-bg-color: ${color}; --el-button-border-color: ${color}; }
-  `
 }
+
+export const controlTheme = (theme: UiTheme) => ({
+  token: {
+    colorPrimary: themes[theme].color,
+    borderRadius: 8,
+    controlHeight: 36,
+    fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif',
+  },
+})
 
 const translationEntries = Object.entries(translations)
   .filter(([source]) => source.length > 1)
@@ -597,7 +595,9 @@ const textTranslationCache = new WeakMap<Node, TranslationCacheEntry>()
 const attributeTranslationCache = new WeakMap<Element, Map<string, TranslationCacheEntry>>()
 
 const translateValue = (value: string, locale: UiLocale): string => {
-  if (locale !== 'en-US') return value
+  if (locale !== 'en-US' || !/[\u3400-\u9fff]/.test(value)) return value
+  const exact = translations[value]
+  if (typeof exact === 'string') return exact
 
   return translationEntries.reduce((translated, [source, target]) => {
     return translated.includes(source) ? translated.split(source).join(target) : translated
@@ -656,10 +656,10 @@ const applyPreferences = (preferences: UiPreferences): void => {
     locale: preferences.locale === 'en-US' ? 'en-US' : 'zh-CN',
     theme: preferences.theme in themes ? preferences.theme : 'ocean',
   }
-  localStorage.setItem(storageKey, JSON.stringify(currentPreferences))
+  const serialized = JSON.stringify(currentPreferences)
+  if (localStorage.getItem(storageKey) !== serialized) localStorage.setItem(storageKey, serialized)
   applyTheme(currentPreferences.theme)
   document.documentElement.lang = currentPreferences.locale
-  translateDocument(currentPreferences.locale)
   listeners.forEach((listener) => listener({ ...currentPreferences }))
 }
 
@@ -713,15 +713,30 @@ export const initializeUiRuntime = (): void => {
       })
     }
   })
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['placeholder', 'title', 'aria-label'],
-    childList: true,
-    characterData: true,
-    subtree: true,
-  })
+  // The default Chinese UI needs no per-mutation translation work.
+  let activeLocale: UiLocale = 'zh-CN'
+  const syncTranslation = ({ locale }: UiPreferences) => {
+    if (locale === activeLocale) return
+    activeLocale = locale
+    observer.disconnect()
+    translateDocument(locale)
+    if (locale === 'en-US') {
+      observer.observe(document.documentElement, {
+        attributeFilter: ['placeholder', 'title', 'aria-label'],
+        childList: true, characterData: true, subtree: true,
+      })
+    }
+  }
+  syncTranslation(currentPreferences)
+  const stopTranslation = subscribeUiPreferences(syncTranslation)
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === storageKey) applyPreferences(readPreferences())
+  }
+  if (!bridge) window.addEventListener('storage', onStorage)
   const dispose = () => {
     unsubscribe?.()
+    stopTranslation()
+    window.removeEventListener('storage', onStorage)
     observer.disconnect()
     window.removeEventListener('pagehide', onHide)
   }

@@ -3,6 +3,7 @@ import './index.css'
 import App from './App.tsx'
 import store from '@/store/index.ts'
 import {Provider} from 'react-redux'
+import '../../shared/controls.css'
 import { initializeUiRuntime } from '../../shared/ui-runtime'
 
 initializeUiRuntime()

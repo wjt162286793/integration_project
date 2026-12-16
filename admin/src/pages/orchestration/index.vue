@@ -64,6 +64,10 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElEmpty, ElTag } from 'element-plus'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listOrchestrationsApi, runOrchestrationApi, type OrchestrationItem } from '@/api/devops'

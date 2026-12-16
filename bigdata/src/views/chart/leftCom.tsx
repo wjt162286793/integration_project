@@ -1,6 +1,6 @@
 import type { Overview } from '@/api'
 import React, { useEffect, useRef } from 'react'
-import * as echarts from 'echarts'
+import * as echarts from './charts'
 
 const LeftCom: React.FC<{ overview: Overview }> = ({ overview }) => {
   const refs = useRef(Array.from({ length: 3 }, () => React.createRef<HTMLDivElement>())).current

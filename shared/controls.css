@@ -1,0 +1,52 @@
+:root {
+  --app-font: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --app-surface: #fff;
+  --app-ink: #192b45;
+  --app-muted: #56677e;
+  --app-line: #dce3ef;
+  --app-radius: 8px;
+  --app-tint: color-mix(in srgb, var(--app-primary) 9%, white);
+  --app-ring: color-mix(in srgb, var(--app-primary) 18%, transparent);
+  --el-border-radius-base: var(--app-radius);
+  --el-font-family: var(--app-font);
+}
+body, button, input, textarea, select { font-family: var(--app-font); }
+:where(button, a, [role="button"], [tabindex]):focus-visible {
+  outline: 3px solid var(--app-primary);
+  outline-offset: 3px;
+}
+:where(button:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
+:where(button):active:not(:disabled) { filter: brightness(.94); }
+:where(.el-button, .ant-btn) { transition: color .16s, background-color .16s, border-color .16s; }
+.el-button--primary:not(.is-link, .is-text, .is-plain) {
+  --el-button-hover-bg-color: var(--app-primary-strong);
+  --el-button-hover-border-color: var(--app-primary-strong);
+}
+:where(.login-form, .loginForm, .auth-form, .exchange-auth-form) {
+  --el-component-size-large: 46px;
+  --el-border-radius-base: 10px;
+}
+:is(.login-form, .loginForm, .auth-form, .exchange-auth-form) :is(.el-input__wrapper, .ant-input-affix-wrapper, .ant-input-lg:not(.ant-input-affix-wrapper input)) {
+  min-height: 46px;
+  border-radius: 10px;
+}
+:is(.login-form, .loginForm, .auth-form, .exchange-auth-form) button[type="submit"] {
+  min-height: 46px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 15px;
+}
+:is(.login-form, .loginForm, .auth-form, .exchange-auth-form) :is(.ant-input-affix-wrapper-focused, .el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--app-primary) inset, 0 0 0 3px var(--app-ring);
+}
+@media (max-width: 600px) {
+  :is(.login-form, .loginForm, .auth-form, .exchange-auth-form) input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

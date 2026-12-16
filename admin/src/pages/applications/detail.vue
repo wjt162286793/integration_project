@@ -107,6 +107,17 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElDescriptions, ElDescriptionsItem, ElEmpty, ElIcon, ElLink, ElTable, ElTableColumn, ElTag } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/descriptions/style/css'
+import 'element-plus/es/components/descriptions-item/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/link/style/css'
+import 'element-plus/es/components/table/style/css'
+import 'element-plus/es/components/table-column/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

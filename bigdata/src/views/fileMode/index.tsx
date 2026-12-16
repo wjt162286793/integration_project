@@ -3,11 +3,12 @@ import { Button, message, Table, Modal } from 'antd';
 import { type FileRecord, fileListApi, deleteFileApi } from '@/api/index';
 import { getAuthToken } from '../../../../shared/auth-runtime'
 
+import { uploadRequest } from './transport'
 import './index.less';
 
 // 1MB大小
 const ONE_MB = 1024 * 1024;
-const CHUNK_SIZE = 5 * ONE_MB; // 5MB 分片
+const CHUNK_SIZE = 2 * ONE_MB; // 2 MiB per request
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.zip', '.rar'];
 const MAX_FILE_SIZE = 1000 * ONE_MB;
 
@@ -33,22 +34,26 @@ const genUploadId = () =>
 
 const isProxy = typeof window !== 'undefined' && window.location.pathname.startsWith('/bigdata-sub-api');
 const isSubFlag = typeof window !== 'undefined' && !!window.__POWERED_BY_WUJIE__;
-const fileModeBase = isProxy || isSubFlag ? '/bigdata-sub-api/fileMode' : '/fileMode';
+// Absolute host URL prevents Wujie from resolving relative XHR paths against the child.
+const fileBase = () => {
+  const origin = isSubFlag ? window.$wujie?.props?.getFileOrigin?.() : ''
+  return (origin || '') + (isProxy || isSubFlag ? '/bigdata-sub-api/fileMode' : '/fileMode')
+}
 
 const FileUploader: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState('');
   const [progress, setProgress] = useState(0);
-  const [, setUploadedBytes] = useState(0);
+  const [phase, setPhase] = useState('待上传');
+  const merging = isUploading && (phase === '服务端校验合并中');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const currentFileRef = useRef<File | null>(null);
   const uploadIdRef = useRef<string>('');
   const nextChunkRef = useRef<number>(0);
   const totalChunksRef = useRef<number>(0);
-  const xhrRef = useRef<XMLHttpRequest | null>(null);
-  const pausedRef = useRef<boolean>(false);
+  const active = useRef<AbortController | null>(null);
   const [fileList, setFileList] = useState<FileRecord[]>([]);
 
   const columns = [
@@ -119,7 +124,7 @@ const FileUploader: React.FC = () => {
     }
     try {
       const response = await fetch(
-        `${fileModeBase}/download/${encodeURIComponent(tusId)}`,
+        `${fileBase()}/download/${encodeURIComponent(tusId)}`,
         { headers: { authorization: `Bearer ${token}` } }
       );
       const contentType = response.headers.get('content-type') || '';
@@ -186,162 +191,84 @@ const FileUploader: React.FC = () => {
     uploadIdRef.current = genUploadId();
     nextChunkRef.current = 0;
     totalChunksRef.current = Math.ceil(file.size / CHUNK_SIZE);
-    pausedRef.current = false;
     setIsPaused(false);
     setSelectedFileName(file.name);
     setProgress(0);
-    setUploadedBytes(0);
+    setPhase('待上传');
   };
 
-  // 上传单个分片
-  const uploadChunk = (chunkIndex: number): Promise<void> => {
-    return new Promise((resolve, reject) => {
-      const file = currentFileRef.current;
-      if (!file) {
-        reject(new Error('no file'));
-        return;
-      }
-      const start = chunkIndex * CHUNK_SIZE;
-      const end = Math.min(start + CHUNK_SIZE, file.size);
-      const blob = file.slice(start, end);
-
-      const formData = new FormData();
-      formData.append('upload_id', uploadIdRef.current);
-      formData.append('chunk_index', String(chunkIndex));
-      formData.append('total_chunks', String(totalChunksRef.current));
-      formData.append('filename', file.name);
-      formData.append('chunk', blob, `chunk_${chunkIndex}`);
-
-      const xhr = new XMLHttpRequest();
-      xhrRef.current = xhr;
-      xhr.open('POST', `${fileModeBase}/upload-chunk`);
-      const token = getAuthToken();
-      if (token) {
-        xhr.setRequestHeader('authorization', `Bearer ${token}`);
-      }
-
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) {
-          const chunkProgress = e.loaded / e.total;
-          const totalUploaded = nextChunkRef.current * CHUNK_SIZE + chunkProgress * CHUNK_SIZE;
-          const pct = Math.min(100, Math.round((totalUploaded / file.size) * 100));
-          setProgress(pct);
-          setUploadedBytes(Math.min(file.size, totalUploaded));
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            const response = JSON.parse(xhr.responseText)
-            if (response?.code !== 200) throw new Error(response?.msg || '分片上传失败')
-            resolve()
-          } catch (error) {
-            reject(new Error((error instanceof Error && error.message) || '分片上传响应无效'))
-          }
-        } else {
-          let errorMessage = `分片上传失败 (${xhr.status})`
-          try {
-            errorMessage = JSON.parse(xhr.responseText)?.msg || errorMessage
-          } catch { /* Keep the HTTP status message for non-JSON responses. */ }
-          reject(new Error(errorMessage))
-        }
-      };
-      xhr.onerror = () => reject(new Error('网络错误，分片上传失败'));
-      xhr.onabort = () => reject(new Error('aborted'));
-
-      xhr.send(formData);
-    });
-  };
-
-  // 完成上传
-  const completeUpload = (): Promise<{code: number; msg?: string; data?: {duplicate?: boolean}}> => {
-    const file = currentFileRef.current;
-    if (!file) return Promise.reject(new Error('no file'));
-    const ext = '.' + (file.name.split('.').pop() || '').toLowerCase();
-    const body = JSON.stringify({
-      upload_id: uploadIdRef.current,
-      filename: file.name,
-      extension: ext.replace('.', ''),
-      total_size: file.size,
-    });
-    return fetch(`${fileModeBase}/complete-upload`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        authorization: `Bearer ${getAuthToken() || ''}`,
-      },
-      body,
-    }).then((res) => res.json());
-  };
-
-  // 开始/继续上传
   const startUpload = useCallback(async () => {
-    if (!currentFileRef.current) {
-      message.info('请先选择文件');
-      return;
-    }
-    setIsUploading(true);
-    setIsPaused(false);
-    pausedRef.current = false;
-
+    const file = currentFileRef.current
+    if (!file || active.current) return
+    const controller = new AbortController()
+    active.current = controller
+    const { signal } = controller
+    const token = () => getAuthToken() || ''
+    const count = totalChunksRef.current
+    const percent = (bytes: number) => Math.min(99, Math.floor(bytes * 100 / file.size))
+    setIsUploading(true)
+    setIsPaused(false)
     try {
-      while (nextChunkRef.current < totalChunksRef.current) {
-        if (pausedRef.current) break;
-        await uploadChunk(nextChunkRef.current);
-        nextChunkRef.current += 1;
-        const file = currentFileRef.current;
-        if (file) {
-          const uploaded = Math.min(file.size, nextChunkRef.current * CHUNK_SIZE);
-          setProgress(Math.min(100, Math.round((uploaded / file.size) * 100)));
-          setUploadedBytes(uploaded);
-        }
+      while (nextChunkRef.current < count) {
+        const index = nextChunkRef.current
+        const start = index * CHUNK_SIZE
+        const part = file.slice(start, start + CHUNK_SIZE)
+        const body = new FormData()
+        body.append('upload_id', uploadIdRef.current)
+        body.append('chunk_index', String(index))
+        body.append('total_chunks', String(count))
+        body.append('filename', file.name)
+        body.append('chunk', part, 'chunk_' + index)
+        const label = '分片 ' + (index + 1) + '/' + count
+        setPhase(label)
+        await uploadRequest(fileBase() + '/upload-chunk', body, token, signal,
+          fraction => setProgress(percent(start + fraction * part.size)),
+          attempt => {
+            setProgress(percent(start))
+            setPhase(label + ' 重试 ' + attempt + '/2')
+          })
+        signal.throwIfAborted()
+        nextChunkRef.current++
+        setProgress(percent(start + part.size))
       }
-
-      if (pausedRef.current) {
-        setIsUploading(false);
-        setIsPaused(true);
-        return;
-      }
-
-      // 所有分片上传完成，调用完成接口
-      setProgress(100);
-      const res = await completeUpload();
-      if (res?.code !== 200) {
-        throw new Error(res?.msg || '文件记录保存失败');
-      }
-      const isDuplicate = res.data?.duplicate;
-      message.success(isDuplicate ? '文件已存在，未重复保存' : '文件上传成功');
-
-      // 清理
-      currentFileRef.current = null;
-      uploadIdRef.current = '';
-      nextChunkRef.current = 0;
-      totalChunksRef.current = 0;
-      setSelectedFileName('');
-      setProgress(0);
-      setUploadedBytes(0);
-      setIsUploading(false);
-      getFileList();
+      setPhase('服务端校验合并中')
+      const result = await uploadRequest(fileBase() + '/complete-upload', JSON.stringify({
+        upload_id: uploadIdRef.current,
+        filename: file.name,
+        extension: file.name.split('.').pop()?.toLowerCase(),
+        total_size: file.size,
+      }), token, signal)
+      signal.throwIfAborted()
+      message.success(result.data?.duplicate ? '文件已存在，未重复保存' : '文件上传成功')
+      currentFileRef.current = null
+      uploadIdRef.current = ''
+      setSelectedFileName('')
+      setProgress(100)
+      void getFileList()
     } catch (error) {
-      if ((error instanceof Error && error.message) === 'aborted') {
-        return; // 暂停导致的中止，不报错
+      if (signal.aborted) return
+      const stage = nextChunkRef.current === count ? '合并' : '分片 ' + (nextChunkRef.current + 1)
+      const reason = error instanceof Error ? error.message : '上传失败'
+      setProgress(percent(nextChunkRef.current * CHUNK_SIZE))
+      setPhase(stage + '失败')
+      setIsPaused(true)
+      message.error(stage + '：' + reason)
+    } finally {
+      if (active.current === controller) {
+        active.current = null
+        setIsUploading(false)
       }
-      setIsUploading(false);
-      message.error((error instanceof Error && error.message) || '上传失败，请重试');
     }
-  }, []);
+  }, [])
 
-  // 暂停上传
   const pauseUpload = () => {
-    pausedRef.current = true;
-    if (xhrRef.current) {
-      xhrRef.current.abort();
-      xhrRef.current = null;
-    }
-    setIsUploading(false);
-    setIsPaused(true);
-  };
+    active.current?.abort()
+    active.current = null
+    setPhase('已暂停')
+    setProgress(Math.min(99, Math.floor(nextChunkRef.current * CHUNK_SIZE * 100 / (currentFileRef.current?.size || 1))))
+    setIsUploading(false)
+    setIsPaused(true)
+  }
 
   // 移除选中文件
   const removeSelectedFile = () => {
@@ -354,7 +281,7 @@ const FileUploader: React.FC = () => {
     totalChunksRef.current = 0;
     setSelectedFileName('');
     setProgress(0);
-    setUploadedBytes(0);
+    setPhase('待上传');
     setIsPaused(false);
   };
 
@@ -375,9 +302,8 @@ const FileUploader: React.FC = () => {
   useEffect(() => {
     getFileList();
     return () => {
-      if (xhrRef.current) {
-        xhrRef.current.abort();
-      }
+      active.current?.abort()
+      active.current = null
     };
   }, []);
 
@@ -416,7 +342,7 @@ const FileUploader: React.FC = () => {
           type="file"
           accept={ALLOWED_EXTENSIONS.join(',')}
           style={{ display: 'none' }}
-          onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
+          onChange={e => { handleFileSelect(e.target.files?.[0] || null); e.target.value = '' }}
         />
       </div>
 
@@ -441,7 +367,7 @@ const FileUploader: React.FC = () => {
             <div className="progress-fill" style={{ width: `${progress}%` }} />
           </div>
           <div className="progress-text">
-            {isPaused ? '已暂停' : isUploading ? `上传中 ${progress}%` : `待上传 ${progress}%`}
+            {phase} · {progress}%
           </div>
         </div>
       )}
@@ -450,9 +376,9 @@ const FileUploader: React.FC = () => {
         <Button
           type="primary"
           onClick={isUploading ? pauseUpload : startUpload}
-          disabled={!selectedFileName}
+          disabled={!selectedFileName || merging}
         >
-          {isUploading ? '暂停上传' : isPaused ? '继续上传' : '开始上传'}
+          {merging ? '合并中' : isUploading ? '暂停上传' : isPaused ? '继续上传' : '开始上传'}
         </Button>
 
         <Button onClick={getFileList} style={{ marginLeft: '16px' }}>

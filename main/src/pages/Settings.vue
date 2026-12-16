@@ -63,10 +63,12 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { getUiPreferences, setUiPreferences, themes } from '@/ui-preferences'
+import { onBeforeUnmount } from 'vue'
+import { getUiPreferences, setUiPreferences, subscribeUiPreferences, themes } from '@/ui-preferences'
 import type { UiLocale, UiTheme } from '@/ui-preferences'
 
 const preferences = ref(getUiPreferences())
+onBeforeUnmount(subscribeUiPreferences(next => { preferences.value = next }))
 const themeOptions = (Object.entries(themes) as [UiTheme, { label: string; color: string; darkColor: string }][]).map(
   ([key, value]) => ({ key, ...value })
 )
@@ -77,12 +79,10 @@ const localeOptions: { value: UiLocale; label: string; detail: string }[] = [
 
 const changeTheme = (theme: UiTheme) => {
   setUiPreferences({ theme })
-  preferences.value = getUiPreferences()
 }
 
 const changeLocale = (locale: UiLocale) => {
   setUiPreferences({ locale })
-  preferences.value = getUiPreferences()
 }
 </script>
 

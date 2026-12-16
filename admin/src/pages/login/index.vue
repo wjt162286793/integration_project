@@ -47,7 +47,7 @@
           :rules="loginRules"
           label-position="top"
           class="login-form"
-          @submit.prevent="handleLogin"
+          :disabled="loading" :aria-busy="loading" @submit.prevent="handleLogin"
         >
           <el-form-item label="账号" prop="username">
             <el-input v-model="loginForm.username" placeholder="请输入账号" :prefix-icon="User" autocomplete="username" size="large" />
@@ -70,7 +70,7 @@
             </el-button>
           </el-form-item>
         </el-form>
-        <div class="auth-note"><el-icon><Lock /></el-icon><span>你的凭证将通过加密连接安全验证</span></div>
+        <div class="auth-note"><el-icon><Lock /></el-icon><span>登录信息加密提交，演示工作台由登录用户共享</span></div>
       </div>
       <div class="login-panel-footer">访问遇到问题？<span class="contact-label">联系平台管理员</span><span>版本 0.1.0</span></div>
     </section>
@@ -78,6 +78,12 @@
 </template>
 
 <script setup lang="ts">
+import { ElButton, ElForm, ElFormItem, ElIcon, ElInput } from 'element-plus'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/icon/style/css'
+import 'element-plus/es/components/input/style/css'
 import { ref, reactive } from 'vue'
 import { useRouter, isNavigationFailure } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -101,14 +107,9 @@ const loginRules: FormRules = {
 
 const handleLogin = async () => {
   if (!loginFormRef.value || loading.value) return
-  try {
-    await loginFormRef.value.validate()
-  } catch {
-    return
-  }
-
   loading.value = true
   try {
+    if (!await loginFormRef.value.validate().catch(() => false)) return
     const response = await loginDevopsApi(loginForm.username, loginForm.password)
     if (response.code !== 200 || !response.data?.token) {
       ElMessage.error(response.msg || '账号或密码错误')
@@ -117,7 +118,7 @@ const handleLogin = async () => {
     setAuthToken(response.data.token)
     ElMessage.success('登录成功')
     try {
-      await router.push('/dashboard')
+      await router.replace('/dashboard')
     } catch (error) {
       // 路由守卫重定向或已在目标页时 router.push 会抛 NavigationFailure，不属于错误
       if (!isNavigationFailure(error)) {

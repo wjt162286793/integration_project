@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ConfigProvider } from 'antd';
 import RouterCom from './router';
 import './App.css';
-import { getUiPreferences, subscribeUiPreferences, themes } from '../../shared/ui-runtime';
+import { getUiPreferences, subscribeUiPreferences, controlTheme } from '../../shared/ui-runtime';
 import type { UiPreferences } from '../../shared/ui-runtime';
 
 function App() {
@@ -11,7 +11,7 @@ function App() {
   useEffect(() => subscribeUiPreferences(setUiPreferences), []);
 
   return (
-    <ConfigProvider theme={{ token: { colorPrimary: themes[uiPreferences.theme].color } }}>
+    <ConfigProvider theme={controlTheme(uiPreferences.theme)}>
       <RouterCom />
     </ConfigProvider>
   );
