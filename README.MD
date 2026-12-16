@@ -1,55 +1,90 @@
-## 项目介绍:
+<div align="center">
 
-该项目是一个多技术栈构成的微前端项目,main为基座应用,其余都是子项目。
+<img src="docs/images/cover.png" width="100%" alt="Wujie Workspace · Vue 3 与 React 微前端">
 
-## 个人声明:
+# 无界微前端集成平台
 
-本项目不涉及任何具体的实际业务,仅用来技术展示和交流。
+**在同一个控制台切换 Vue 3 和 React 应用，也可以单独打开每个子站。**
 
-项目目前在不断更新阶段,不断新增技术栈和各类功能模块。
+[![GitHub Stars](https://img.shields.io/github/stars/wjt162286793/integration_project?style=flat&logo=github)](https://github.com/wjt162286793/integration_project/stargazers)
+![Vue](https://img.shields.io/badge/Vue-3-42b883)
+![React](https://img.shields.io/badge/React-18-087ea4)
+![Wujie](https://img.shields.io/badge/Wujie-Microfrontend-465cce)
+![TypeScript](https://img.shields.io/badge/TypeScript-Vite-3178c6)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ed)
 
-我个人有动力,也有信心把这个项目做下去。
+[在线体验](https://app.wangjingtao.fun/) · [快速启动](#快速启动) · [后端仓库](https://github.com/wjt162286793/fastapi_server) · [开发与部署](docs/development.md) · [反馈问题](https://github.com/wjt162286793/integration_project/issues)
 
-## Docker 部署
+</div>
 
-参见 [Docker 部署与维护](docker/README.md)。在本目录执行 .\start-docker.ps1 -LocalAssets 构建并启动，已有镜像可用 .\start-docker.ps1 -NoBuild。入口 http://localhost:9100/ ，独立数据库需要首次注册。原有本地开发方式继续使用 9000 端口。
+## 先看效果
 
-## 本地开发
+| 体验入口 | 共享测试账号 | 测试密码 |
+| --- | --- | --- |
+| [打开集成平台](https://app.wangjingtao.fun/) | `admin` | `admin123` |
 
-启动同级 fastapi_server 前，确保已配置 MySQL 与 .env。首次运行和升级使用 python -m app.migrate，再运行 python -m app。配置 REDIS_URL 时需要可访问的 Redis。详细说明见后端 README。
+> 仅供技术演示。多人共用同一身份，操作可能互相影响。请勿上传个人文件、提交密钥或填写真实交易信息。自建环境需先注册，线上账号不随代码分发。
 
-在每个前端应用目录执行 npm ci。Windows 下可从前端根目录运行 .\start-local.ps1，一并启动同级后端和五个应用。后端未运行时脚本会先执行迁移。也可手动启动后端后在每个前端目录分别执行 npm run dev。入口为 http://localhost:9000/ 。五个应用共用 shared 源码，需保留目录层级。
+从控制台进入 **大数据系统 → 工作台**，侧栏切换到「大文件上传」。再点「返回控制台」进入 **交易所 → 市场**，观察主导航如何随子应用变化。下图取自本地 Docker 环境。
 
-| 目录 | 端口 | 功能 |
-|---|---:|---|
-| main | 9000 | 登录、控制台、Wujie 宿主 |
-| exchange | 9001 | 模拟交易，Web3 测试页仅在开发构建出现 |
-| admin | 9002 | DevOps 演示与表单设计 |
-| bigdata | 9003 | 工作台、资产、模型和分片上传 |
-| aisystem | 9004 | AI 对话，发送消息需要后端配置 AI 服务 |
+[![Vue 主应用内嵌 React 数据工作台，保留顶部导航和子应用侧栏](docs/images/workbench.png)](https://data.wangjingtao.fun/)
 
-## 检查与构建
+| [统一控制台](https://app.wangjingtao.fun/) | [模拟交易行情](https://trade.wangjingtao.fun/) |
+| --- | --- |
+| ![四个子应用入口](docs/images/console.png) | ![交易所市场与自选列表](docs/images/trade.png) |
 
-在各应用目录运行 npm run typecheck 或 npm run build。生产构建包含类型检查。bigdata、exchange 另运行 npm run lint。使用生成的 dist 交付，仓库中的历史 dist.zip 不代表最新构建。
+## 这个项目能学到什么
 
-## 部署
+- **混合技术栈怎样共享登录？** [宿主注册应用](main/src/app-config.ts)，通过 [Wujie 通信](shared/ui-runtime.ts) 传递主题、语言和会话能力。[认证模块](shared/auth-runtime.ts) 在独立运行时读取本站会话。直接打开另一个域名可能需要重新登录。
+- **同一个页面如何兼容两种访问路径？** 对照 [请求前缀](shared/api-runtime.ts)、[宿主代理](main/vite.config.ts) 和 [Nginx 配置](docker/default.conf)，追踪请求如何到达 FastAPI。
+- **网络中断后如何继续上传？** [上传页面](bigdata/src/views/fileMode/index.tsx) 记录已确认的分片，[传输层](bigdata/src/views/fileMode/transport.ts) 处理超时、取消和有限重试。保留当前页面即可继续，刷新页面会丢失本次进度。
 
-在 main 的 .env.production.local 中按需配置 VITE_EXCHANGE_ENTRY、VITE_DEVOPS_ENTRY、VITE_BIGDATA_ENTRY 和 VITE_AISYSTEM_ENTRY。默认沿用访问者所用的协议和主机，端口见上表。各应用部署在独立站点根路径，静态服务器应支持 history 回退和来自宿主的资源加载。
+## 应用地图
 
-API 请求走同源代理。宿主和子站点均需支持对应的路径。代理 /mainapi、/api、/exchangeApi、/bigdataApi、/aisystemApi 到 FastAPI，转发时去掉前缀。嵌入模式先剥离 /exchange-sub-api、/bigdata-sub-api、/aisystem-sub-api，再按相同规则转发。/fileMode 保留路径并指向 FastAPI。/pay 使用 WebSocket 转发。AI 的 /aisys 关闭代理缓冲。
+| 应用与源码 | 单独体验 | 开发 / Docker 端口 | 主要功能 |
+| --- | --- | --- | --- |
+| [main](main/) | [集成平台](https://app.wangjingtao.fun/) | 9000 / 9100 | 登录、控制台、主题与导航 |
+| [exchange](exchange/) | [交易所](https://trade.wangjingtao.fun/) | 9001 / 9101 | 行情、自选、模拟订单，无真实支付 |
+| [admin](admin/) | [运维管理](https://ops.wangjingtao.fun/) | 9002 / 9102 | 流水线演示、表单设计，不执行真实部署 |
+| [bigdata](bigdata/) | [大数据系统](https://data.wangjingtao.fun/) | 9003 / 9103 | 图表、资产、模型、文件上传 |
+| [aisystem](aisystem/) | [AI 对话](https://ai.wangjingtao.fun/) | 9004 / 9104 | 流式回复与代码高亮，发送消息需要后端配置模型 |
 
-本地开发的 VITE_API_URL 控制开发服务器代理目标。生产环境的 API 转发由网关负责，VITE_WS_URL 留空时从当前站点推导 ws 或 wss。不要将私钥、数据库口令或 AI 密钥写入前端环境变量。
+## 快速启动
 
-## 加密登录与静态资源
-
-主应用和四个子应用使用 [shared/credentials.ts](shared/credentials.ts) 提交登录及注册信息。本机使用 http://localhost:9000/ 。远程访问请使用 HTTPS，确保宿主、子应用与 API 都在受信任的加密连接下访问。普通局域网 HTTP 地址无法使用浏览器安全上下文中的 Web Crypto。前端不会自动回退到明文密码。旧页面请刷新，后端升级需同步发布前端。
-
-各应用的 npm run build 会在 dist 生成原始资源，以及大于等于 1024 字节的 JS、CSS、HTML、SVG 和 JSON 的 .br、.gz 文件。五个应用构建完成后在 integration_project 运行下列命令，逐一解压比对并输出体积统计。
+Windows PowerShell 下安装 Git 和 Docker Desktop，切换到 Linux 容器。两个仓库需要放在同一父目录，首次构建需要联网。
 
 ```powershell
-node shared/verify-build.mjs
+git clone https://github.com/wjt162286793/integration_project.git
+git clone https://github.com/wjt162286793/fastapi_server.git
+cd integration_project
+.\start-docker.ps1
 ```
 
-部署时保留三种文件。静态服务器按 Accept-Encoding 选择压缩版本，设置匹配的 Content-Encoding、正确的原文件 Content-Type 与 Vary: Accept-Encoding。仅对带内容哈希的静态资源启用长期缓存，入口 HTML 需要重新验证。开发服务器与生产网关的实际流量应分别测量。SSE 与 WebSocket 沿用独立代理配置。
+打开 [本地控制台](http://localhost:9100/)，首次使用点「立即注册」。[本地 API 文档](http://127.0.0.1:8151/docs) 可查看请求结构。如遇启动失败，在前端根目录运行 `docker compose ps` 和 `docker compose logs --tail 80 api web`。
 
-公共控件样式在 [shared/controls.css](shared/controls.css)，主题、语言与宿主通信在 [shared/ui-runtime.ts](shared/ui-runtime.ts)。Vue 页面按需引入 Element Plus 组件及对应样式。管理端目前未挂载 appMode 编辑器页面，将来若开放该路由，需要配套配置 Monaco Worker。AI 代码块内置 JavaScript、TypeScript、Python、SQL、JSON、XML、CSS 和 Bash 高亮，其他语言使用转义文本展示。
+### 修改代码
+
+先按[后端安装步骤](https://github.com/wjt162286793/fastapi_server#快速启动)准备 Python 虚拟环境、MySQL 和配置文件。在前端根目录使用 Node.js 22 和 npm 执行以下命令。
+
+```powershell
+foreach ($app in 'main','exchange','admin','bigdata','aisystem') {
+    npm.cmd --prefix $app ci
+    if ($LASTEXITCODE -ne 0) { throw "安装失败 $app" }
+}
+.\start-local.ps1
+```
+
+本地开发入口为 [localhost:9000](http://localhost:9000/)。只改一个应用时，可以在该应用目录执行 `npm run dev`，后端另行启动。
+
+| 任务 | 操作 |
+| --- | --- |
+| 检查单个应用 | 在应用目录运行 `npm run typecheck` 和 `npm run build` |
+| 验证分片上传 | 在 bigdata 目录运行 `node --experimental-strip-types --test tests/upload.test.mjs`（Node 22.16） |
+| 验证压缩文件 | 五个应用构建完成后在前端根目录运行 `node shared/verify-build.mjs` |
+| 部署和排错 | [Docker 维护](docker/README.md) · [多域名代理、加密登录与静态文件](docs/development.md) |
+
+部署时复制完整的 `dist/`。图片、字体和原始 JS/CSS 都要保留，入口 HTML 应重新验证缓存。远程登录请使用 HTTPS。
+
+## 参与改进
+
+欢迎提交 [Issue](https://github.com/wjt162286793/integration_project/issues)。请注明独立运行或嵌入模式、访问路径、复现步骤和预期结果。截图请遮住令牌、Cookie 和个人信息。
