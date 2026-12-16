@@ -29,7 +29,10 @@ COPY --from=assets /build/exchange/dist/ /srv/sites/exchange/
 COPY --from=assets /build/admin/dist/ /srv/sites/admin/
 COPY --from=assets /build/bigdata/dist/ /srv/sites/bigdata/
 COPY --from=assets /build/aisystem/dist/ /srv/sites/aisystem/
-RUN sed -i 's/<html /<html data-app-base="9100" /' /srv/sites/main/index.html \
+ARG BASE_PORT=9100
+ARG REVISION=local
+RUN sed -i "s/<html /<html data-app-base=\"${BASE_PORT}\" /" /srv/sites/main/index.html \
     && rm -f /srv/sites/main/index.html.gz /srv/sites/main/index.html.br \
+    && for site in /srv/sites/*; do printf '{"web":"%s"}\n' "$REVISION" > "$site/release.json"; done \
     && nginx -t
 EXPOSE 9100 9101 9102 9103 9104

@@ -104,3 +104,7 @@ foreach ($app in 'main','exchange','admin','bigdata','aisystem') {
 ## 参与改进
 
 欢迎提交 [Issue](https://github.com/wjt162286793/integration_project/issues)。请注明独立运行或嵌入模式、访问路径、复现步骤和预期结果。截图请遮住令牌、Cookie 和个人信息。
+
+## Internationalization
+
+The frontend supports Simplified Chinese and English across the host and its child applications. Locale preferences are synchronized with Wujie and sent to the API through `Accept-Language`. See the [internationalization guide](docs/internationalization.md) for the dictionary workflow, content boundaries, and validation commands.

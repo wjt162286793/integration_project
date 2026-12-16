@@ -2,6 +2,7 @@ import axios from 'axios'
 import { clearAuthToken, getAuthToken } from '../../../shared/auth-runtime'
 
 import { apiBase } from '../../../shared/api-runtime'
+import { getUiPreferences } from '../../../shared/ui-runtime'
 
 const baseURL = apiBase('aisystem')
 
@@ -12,6 +13,7 @@ const request = axios.create({
 
 // 添加请求拦截器(参考exchange的token处理)
 request.interceptors.request.use((config)=>{
+  config.headers.set('Accept-Language', getUiPreferences().locale)
   const publicAuthRequest = /\/auth\/(login|register)$/.test(config.url ?? '')
   if (!publicAuthRequest) {
     const token = getAuthToken()

@@ -1,3 +1,5 @@
+import { getUiPreferences } from '../../../../shared/ui-runtime'
+
 interface UploadResponse {
   code: number
   msg?: string
@@ -52,6 +54,7 @@ function send(url: string, body: FormData | string, token: string, signal: Abort
     xhr.open('POST', url)
     xhr.responseType = 'json'
     xhr.setRequestHeader('Authorization', 'Bearer ' + token)
+    xhr.setRequestHeader('Accept-Language', getUiPreferences().locale)
     if (merging) xhr.setRequestHeader('Content-Type', 'application/json')
     signal.addEventListener('abort', abort, { once: true })
     resetTimer()

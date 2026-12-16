@@ -1,0 +1,102 @@
+name: Publish web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/src:ro" -w /src/bigdata node:22-alpine node --experimental-strip-types --test tests/upload.test.mjs
+          python3 -m unittest discover -s deploy -p 'test_*.py'
+      - name: Build and check the release
+        run: |
+          set -euo pipefail
+          TAG="ci-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          IMAGE="bt-integration-web:$TAG"
+          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA" --build-arg BASE_PORT=19100 --build-arg "REVISION=$GITHUB_SHA" -t "$IMAGE" .
+          docker run --rm --entrypoint sh "$IMAGE" -ec '
+            nginx -t
+            for site in main exchange admin bigdata aisystem; do
+              test -s /srv/sites/$site/index.html
+              test -s /srv/sites/$site/release.json
+            done
+            cd /srv/sites/exchange/assets
+            for coin in BTC ETH SOL DOGE USDT; do test -s "$coin"-*.png; done'
+          mkdir bundle
+          docker image save "$IMAGE" | gzip -1 > bundle/image.tar.gz
+          printf '%s' "$TAG" > bundle/tag
+          (cd bundle && sha256sum image.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-web
+          path: bundle/
+          retention-days: 2
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: vars.DEPLOY_REGIONS != '' && vars.DEPLOY_REGIONS != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        region: ${{ fromJSON(vars.DEPLOY_REGIONS) }}
+    environment: ${{ matrix.region }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-web
+          path: bundle
+      - name: Verify archive and branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGION: ${{ matrix.region }}
+        run: |
+          set -euo pipefail
+          [[ "$REGION" == beijing || "$REGION" == virginia ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || { echo 'Branch moved. Run workflow on latest commit.'; exit 1; }
+          cd bundle
+          sha256sum -c SHA256SUMS
+          [[ "$(cat tag)" =~ ^ci-$GITHUB_SHA-[0-9]+-[0-9]+$ ]]
+      - name: Send to restricted SSH receiver
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PORT=${PORT:-22}
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$PORT" =~ ^[0-9]{1,5}$ && -n "$KEY" && -n "$KNOWN" ]]
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$KEY" | tr -d '\r' > "$dir/key"
+          printf '%s\n' "$KNOWN" > "$dir/known_hosts"
+          unset KEY KNOWN
+          tag=$(cat bundle/tag)
+          sha=$(sha256sum bundle/image.tar.gz | cut -d' ' -f1)
+          ssh -T -i "$dir/key" -p "$PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            -o ConnectTimeout=20 -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
+            "root@$HOST" "deploy web $tag $sha" < bundle/image.tar.gz

@@ -1,6 +1,16 @@
 // Docker sets the gateway base port. Other builds retain their defaults.
 const basePort = Number(document.documentElement.dataset.appBase || 9000)
 const appOrigin = (offset: number) => {
+  // The same image serves two independent installations. Only accept known hosts.
+  const sites: Record<string, string> = {
+    'app.wangjingtao.fun': '',
+    'en.wangjingtao.fun': 'en-',
+  }
+  const host = window.location.hostname
+  const child = ['', 'trade', 'ops', 'data', 'ai'][offset]
+  if (child && Object.prototype.hasOwnProperty.call(sites, host)) {
+    return 'https://' + sites[host] + child + '.wangjingtao.fun'
+  }
   const url = new URL(window.location.origin)
   url.port = String(basePort + offset)
   return url.origin

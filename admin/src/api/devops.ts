@@ -1,5 +1,6 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 import { getAuthToken } from '../../../shared/auth-runtime'
+import { getUiPreferences } from '../../../shared/ui-runtime'
 
 /** 统一响应结构：{ code, msg, data } */
 interface ApiEnvelope<T> {
@@ -14,6 +15,7 @@ const client = axios.create({
 })
 
 client.interceptors.request.use((config) => {
+  config.headers.set('Accept-Language', getUiPreferences().locale)
   const token = getAuthToken()
   if (token) {
     config.headers = config.headers ?? {}

@@ -1,6 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 import { clearAuthToken, getAuthToken } from '../../../shared/auth-runtime'
 import { apiBase } from '../../../shared/api-runtime'
+import { getUiPreferences } from '../../../shared/ui-runtime'
 
 const baseURL = apiBase('bigdata')
 
@@ -10,6 +11,7 @@ const request = axios.create({
 })
 
 request.interceptors.request.use((config)=>{
+    config.headers.set('Accept-Language', getUiPreferences().locale)
     const publicAuthRequest = /\/auth\/(login|register)$/.test(config.url ?? '')
     const token = publicAuthRequest ? null : getAuthToken()
     if (token) {

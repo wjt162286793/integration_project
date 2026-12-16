@@ -1,0 +1,121 @@
+services:
+  init:
+    image: python:3.13-slim
+    network_mode: none
+    volumes:
+      - dbkeys:/db
+      - apikeys:/api
+      - cachekeys:/cache
+    command:
+      - python
+      - -c
+      - |
+        import secrets
+        from pathlib import Path
+        def key(name, *dirs):
+            files = [Path(d, name) for d in dirs]
+            values = {p.read_text() for p in files if p.exists()}
+            if len(values)>1: raise ValueError('Mismatched key volumes')
+            value = next(iter(values), secrets.token_hex(32))
+            if len(value)!=64 or not value.isalnum(): raise ValueError('Invalid key')
+            for p in files:
+                if not p.exists():
+                    tmp = p.with_suffix('.tmp')
+                    tmp.write_text(value)
+                    tmp.chmod(0o444)
+                    tmp.replace(p)
+        key('root','/db')
+        key('db','/db','/api')
+        key('redis','/cache','/api')
+        key('jwt','/api')
+        key('legacy','/api')
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /keys/root
+      MYSQL_PASSWORD_FILE: /keys/db
+      MYSQL_USER: integration
+      MYSQL_DATABASE: integration
+      TZ: Asia/Shanghai
+    command: ["--innodb-buffer-pool-size=128M", "--max-connections=60", "--performance-schema=OFF"]
+    volumes:
+      - dbkeys:/keys:ro
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /keys/db) mysql -h 127.0.0.1 -u integration integration -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+      start_period: 30s
+  cache:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
+    volumes:
+      - cachekeys:/keys:ro
+      - cache:/data
+    command: ["sh","-ec","exec docker-entrypoint.sh redis-server --appendonly yes --requirepass $$(cat /keys/redis)"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /keys/redis) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  api:
+    image: bt-integration-api:pending
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    environment:
+      TZ: Asia/Shanghai
+      REDIS_URL: redis://cache:6379/0
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com/v1}
+      AI_MODEL: ${AI_MODEL:-deepseek-chat}
+      CORS_ORIGINS: "https://en.wangjingtao.fun,http://localhost:19100,http://127.0.0.1:19100"
+    volumes:
+      - apikeys:/keys:ro
+      - uploads:/srv/public/uploadFile
+    command:
+      - sh
+      - -ec
+      - |
+        export DATABASE_URL="mysql+aiomysql://integration:$$(cat /keys/db)@db:3306/integration?charset=utf8mb4"
+        export REDIS_PASSWORD="$$(cat /keys/redis)"
+        export AUTH_TOKEN_SECRET="$$(cat /keys/legacy)"
+        export JWT_SECRET_KEY="$$(cat /keys/jwt)"
+        python -m app.migrate
+        exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8051
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8051/auth/public-key',timeout=3).read()"]
+      interval: 6s
+      timeout: 4s
+      retries: 15
+  web:
+    image: bt-integration-web:pending
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:19100:9100"
+      - "127.0.0.1:19101:9101"
+      - "127.0.0.1:19102:9102"
+      - "127.0.0.1:19103:9103"
+      - "127.0.0.1:19104:9104"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9100/mainapi/auth/public-key >/dev/null && wget -qO- http://127.0.0.1:9100/ >/dev/null"]
+      interval: 8s
+      timeout: 4s
+      retries: 15
+volumes:
+  apikeys:
+  dbkeys:
+  cachekeys:
+  database:
+  cache:
+  uploads:
+

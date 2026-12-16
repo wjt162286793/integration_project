@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button, message, Table, Modal } from 'antd';
 import { type FileRecord, fileListApi, deleteFileApi } from '@/api/index';
 import { getAuthToken } from '../../../../shared/auth-runtime'
+import { getUiPreferences } from '../../../../shared/ui-runtime'
 
 import { uploadRequest } from './transport'
 import './index.less';
@@ -125,7 +126,7 @@ const FileUploader: React.FC = () => {
     try {
       const response = await fetch(
         `${fileBase()}/download/${encodeURIComponent(tusId)}`,
-        { headers: { authorization: `Bearer ${token}` } }
+        { headers: { authorization: `Bearer ${token}`, 'Accept-Language': getUiPreferences().locale } }
       );
       const contentType = response.headers.get('content-type') || '';
       if (!response.ok || contentType.includes('application/json')) {

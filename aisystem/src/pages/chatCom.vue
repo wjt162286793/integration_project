@@ -1,11 +1,11 @@
 <template>
-  <div class="workspace" data-i18n-skip>
+  <div class="workspace">
     <aside :class="{ opened: sidebar }">
       <div class="brand"><span>✦</span> AI 工作台</div>
       <button class="new" :disabled="busy" @click="choose()">＋ 新建对话</button>
       <div class="caption">历史会话</div>
       <div class="sessions">
-        <button v-for="item in sessions" :key="item.id" :disabled="busy"
+        <button v-for="item in sessions" :key="item.id" :disabled="busy" data-i18n-skip
           :class="{ selected: item.id === current?.id }" @click="choose(item)" :title="item.title">
           {{ item.title }}
         </button>
@@ -18,7 +18,7 @@
     <div class="mainDom">
       <header class="chatHeader">
         <button class="mobile" @click="sidebar = !sidebar">☰ 历史</button>
-        <strong>{{ current?.title || '新对话' }}</strong>
+        <strong data-i18n-skip>{{ current?.title || '新对话' }}</strong>
         <button v-if="current" :disabled="busy" @click="remove">删除对话</button>
       </header>
       <div class="chatDom" ref="transcript" role="log" aria-label="对话记录">
@@ -33,25 +33,25 @@
         </section>
         <button class="earlier" v-if="turns.length && turns[0].seq > 1" :disabled="busy" @click="earlier">查看更早消息</button>
         <article v-for="turn in turns" :key="turn.seq" v-memo="[current?.id,turn.seq]">
-          <div class="chatItem chatItem_user"><div class="chatContent">{{ turn.question }}</div></div>
+          <div class="chatItem chatItem_user"><div class="chatContent" data-i18n-skip>{{ turn.question }}</div></div>
           <div class="chatItem chatItem_ai">
             <img src="@/assets/svg/ai.svg" alt="" />
             <div class="chatContent">
               <small v-if="turn.mode === 'extract'">资料摘录 · 未调用模型</small>
-              <div v-html="renderMdText(turn.answer)"></div>
+              <div v-html="renderMdText(turn.answer)" data-i18n-skip></div>
               <details v-if="turn.sources.length">
                 <summary>参考资料 · {{ turn.sources.length }} 条</summary>
                 <section v-for="(source, i) in turn.sources" :key="source.source_id">
-                  <b>[{{ i+1 }}] {{ source.title }}</b>
+                    <b data-i18n-skip>[{{ i+1 }}] {{ source.title }}</b>
                   <small>{{ source.source_id }}</small>
-                  <div class="excerpt">{{ source.content.replace(/^#+ [^\n]*\n/, '').trim() }}</div>
+                  <div class="excerpt" data-i18n-skip>{{ source.content.replace(/^#+ [^\n]*\n/, '').trim() }}</div>
                 </section>
               </details>
             </div>
           </div>
         </article>
         <template v-if="loading">
-          <div class="chatItem chatItem_user"><div class="chatContent">{{ question }}</div></div>
+          <div class="chatItem chatItem_user"><div class="chatContent" data-i18n-skip>{{ question }}</div></div>
           <div class="chatItem chatItem_ai"><img src="@/assets/svg/ai.svg" alt="" />
             <div class="chatContent" v-if="text" v-html="renderMdText(text)"></div>
             <div v-else class="loadingText">{{ knowledge ? '正在检索资料…' : '正在生成…' }}</div>
@@ -109,6 +109,7 @@ import MarkdownItTasklists from "markdown-it-task-lists";
 import MarkdownItTOC from "markdown-it-toc-done-right";
 import "highlight.js/styles/default.css";
 import { clearAuthToken, getAuthToken } from "../../../shared/auth-runtime";
+import { getUiPreferences } from "../../../shared/ui-runtime";
 
 const transcript = ref<HTMLDivElement>()
 const handleKey = (event: Event | KeyboardEvent) => {
@@ -176,7 +177,12 @@ async function call(path: string, init: RequestInit = {}) {
   if (!token) throw Error('请先登录')
   const res = await fetch(base + path, {
     ...init, cache: 'no-store', signal: init.signal ?? AbortSignal.timeout(15000),
-    headers: { Authorization: 'Bearer ' + token, 'X-Chat-Space': space(), ...init.headers }
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'X-Chat-Space': space(),
+      'Accept-Language': getUiPreferences().locale,
+      ...init.headers
+    }
   })
   if (token !== getAuthToken()) throw Error('账号已切换，请刷新页面')
   if (res.ok && res.headers.get('content-type')?.includes('text/event-stream')) return res

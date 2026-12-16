@@ -2,6 +2,7 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus';
 import router from '@/router';
 import { getAuthToken, clearAuthToken } from '../../../shared/auth-runtime'
+import { getUiPreferences } from '../../../shared/ui-runtime'
 
 const request = axios.create({
     // baseURL:'/api',
@@ -9,6 +10,7 @@ const request = axios.create({
 })
 
 request.interceptors.request.use((config)=>{
+    config.headers.set('Accept-Language', getUiPreferences().locale)
     const publicAuthRequest = /\/auth\/(login|register)$/.test(config.url ?? '')
     if (!publicAuthRequest) {
         const token = getAuthToken();
