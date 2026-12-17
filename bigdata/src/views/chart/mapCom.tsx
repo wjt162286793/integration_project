@@ -5,6 +5,7 @@ import { MapChart, EffectScatterChart, LinesChart } from 'echarts/charts'
 import { GeoComponent } from 'echarts/components'
 import './charts'
 import {registerMapHandler} from '@/global/china'
+import { useUiLocale } from '@/hooks/useUiLocale'
 
 echarts.use([MapChart, EffectScatterChart, LinesChart, GeoComponent])
 registerMapHandler(echarts)
@@ -325,6 +326,8 @@ const option = {
   };
 
 const MapCom:React.FC<{ overview: Overview['map'] }> = ({ overview })=> {
+  const locale = useUiLocale()
+  const isEnglish = locale === 'en-US'
   const containerRef = useRef<HTMLDivElement>(null)
 
 useEffect(()=>{
@@ -335,14 +338,18 @@ useEffect(()=>{
     if (index === 2) return { ...item, data: overview?.lines || [] }
     return item
   })
-  chart.setOption({ ...option, series })
+  chart.setOption({
+    ...option,
+    title: { ...option.title, text: isEnglish ? 'Shanghai Data Center' : option.title.text },
+    series,
+  })
   const resize = () => chart.resize()
   window.addEventListener('resize', resize)
   return () => {
     window.removeEventListener('resize', resize)
     chart.dispose()
   }
-}, [overview])
+}, [isEnglish, overview])
 
     return  (  
         <div className='data_map_box' id='data_map_box' ref={containerRef}>

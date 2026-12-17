@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ConfigProvider } from 'antd';
+import enUS from 'antd/locale/en_US';
+import zhCN from 'antd/locale/zh_CN';
 import RouterCom from './router';
 import './App.css';
 import { getUiPreferences, subscribeUiPreferences, controlTheme } from '../../shared/ui-runtime';
@@ -11,7 +13,10 @@ function App() {
   useEffect(() => subscribeUiPreferences(setUiPreferences), []);
 
   return (
-    <ConfigProvider theme={controlTheme(uiPreferences.theme)}>
+    <ConfigProvider
+      locale={uiPreferences.locale === 'en-US' ? enUS : zhCN}
+      theme={controlTheme(uiPreferences.theme)}
+    >
       <RouterCom />
     </ConfigProvider>
   );

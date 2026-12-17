@@ -2,15 +2,27 @@ import React, { useEffect } from 'react'
 import {Row,Col,Tag} from 'antd'
 import './index.less'
 import * as echarts from 'echarts';
+import { useUiLocale } from '@/hooks/useUiLocale'
 
 
 
 const Index:React.FC = ()=>{
+  const locale = useUiLocale()
+  const isEnglish = locale === 'en-US'
+  const charts: echarts.ECharts[] = []
+  const initializeChart = (id: string) => {
+    const chartDom = document.getElementById(id)
+    if (!chartDom) return null
+    echarts.getInstanceByDom(chartDom)?.dispose()
+    const chart = echarts.init(chartDom)
+    charts.push(chart)
+    return chart
+  }
 
 
   const renderChat1 = ()=>{
-const chartDom = document.getElementById('chart1');
-const myChart = echarts.init(chartDom);
+const myChart = initializeChart('chart1');
+if (!myChart) return
 
 const option = {
   xAxis: {
@@ -48,8 +60,8 @@ myChart.setOption(option);
   }
 
    const renderChat2 = ()=>{
-const chartDom = document.getElementById('chart2');
-const myChart = echarts.init(chartDom);
+const myChart = initializeChart('chart2');
+if (!myChart) return
 
 const option = {
   xAxis: {
@@ -88,15 +100,15 @@ myChart.setOption(option);
 
 
   const renderChat3 = ()=>{
-const chartDom = document.getElementById('chart3');
-const myChart = echarts.init(chartDom);
+const myChart = initializeChart('chart3');
+if (!myChart) return
 
 const option = {
   tooltip: {
     trigger: 'axis'
   },
-  legend: {
-    data: ['USDT场外溢价','USDC场外溢价']
+    legend: {
+    data: isEnglish ? ['USDT OTC Premium', 'USDC OTC Premium'] : ['USDT场外溢价','USDC场外溢价']
   },
   grid: {
     left: '3%',
@@ -130,13 +142,13 @@ const option = {
   },
   series: [
     {
-      name: 'USDT场外溢价',
+      name: isEnglish ? 'USDT OTC Premium' : 'USDT场外溢价',
       type: 'line',
    
       data: [99.75,99.65,99.73,99.78,99.75,99.68]
     },
     {
-      name: 'USDC场外溢价',
+      name: isEnglish ? 'USDC OTC Premium' : 'USDC场外溢价',
       type: 'line',
     
       data: [99.20,99.23,99.30,99.25,99.25,99.28]
@@ -151,8 +163,8 @@ myChart.setOption(option);
 
 
     const renderChat4 = ()=>{
-const chartDom = document.getElementById('chart4');
-const myChart = echarts.init(chartDom);
+const myChart = initializeChart('chart4');
+if (!myChart) return
 
 const option = {
   color: ['#12e366', '#58eb93', '#ff7887', '#ffa0ab'], // 自定义颜色数组
@@ -195,10 +207,10 @@ const option = {
         show: false
       },
       data: [
-        { value: 1048, name: '看涨买入' },
-        { value: 735, name: '看涨卖出' },
-        { value: 580, name: '看跌买入' },
-        { value: 484, name: '看跌卖出' },
+        { value: 1048, name: isEnglish ? 'Bullish Buy' : '看涨买入' },
+        { value: 735, name: isEnglish ? 'Bullish Sell' : '看涨卖出' },
+        { value: 580, name: isEnglish ? 'Bearish Buy' : '看跌买入' },
+        { value: 484, name: isEnglish ? 'Bearish Sell' : '看跌卖出' },
       ]
     }
   ]
@@ -211,21 +223,21 @@ myChart.setOption(option);
 
   
       const renderChat5 = ()=>{
-const chartDom = document.getElementById('chart5');
-const myChart = echarts.init(chartDom);
+const myChart = initializeChart('chart5');
+if (!myChart) return
 
 const option = {
   color: ['#12e366','#ff7887'], 
 // 添加图例配置
   legend: {
-    data: ['看涨期权', '看跌期权'],
+    data: isEnglish ? ['Call Option', 'Put Option'] : ['看涨期权', '看跌期权'],
     top: 10
   },
   // X轴配置：时间轴（8:30-9:00，每5分钟递增）
   xAxis: {
     type: 'category',
     data: ['8:30', '8:35', '8:40', '8:45', '8:50', '8:55', '9:00'],
-    name: '时间',
+    name: isEnglish ? 'Time' : '时间',
     nameLocation: 'middle',
     nameGap: 30
   },
@@ -235,7 +247,7 @@ const option = {
     min: 0.0,
     max: 30.0,
     interval: 5.0,
-    name: '数值',
+    name: isEnglish ? 'Value' : '数值',
     nameLocation: 'middle',
     nameGap: 40,
     axisLabel: {
@@ -245,7 +257,7 @@ const option = {
   // 散点图数据系列
   series: [
     {
-      name: '看涨期权',
+      name: isEnglish ? 'Call Option' : '看涨期权',
       type: 'scatter',
       symbolSize: 15,
       // 模拟看涨期权数据（x轴时间，y轴数值）
@@ -260,7 +272,7 @@ const option = {
       ]
     },
     {
-      name: '看跌期权',
+      name: isEnglish ? 'Put Option' : '看跌期权',
       type: 'scatter',
       symbolSize: 15,
       // 模拟看跌期权数据（x轴时间，y轴数值）
@@ -283,8 +295,8 @@ myChart.setOption(option);
 
 
     const renderChat6 = ()=>{
-const chartDom = document.getElementById('chart6');
-const myChart = echarts.init(chartDom);
+const myChart = initializeChart('chart6');
+if (!myChart) return
 
 const option = {
   tooltip: {
@@ -297,7 +309,7 @@ const option = {
     }
   },
   legend: {
-    data: ['持仓量', '成交量']
+    data: isEnglish ? ['Open Interest', 'Trading Volume'] : ['持仓量', '成交量']
   },
   xAxis: [
     {
@@ -312,7 +324,7 @@ const option = {
   yAxis: [
     {
       type: 'value',
-      name: '持仓量(亿)',
+      name: isEnglish ? 'Open Interest (100M)' : '持仓量(亿)',
       min: 45,
       max: 46,
       interval: 0.1,
@@ -322,7 +334,7 @@ const option = {
     },
     {
       type: 'value',
-      name: '成交量(亿)',
+      name: isEnglish ? 'Trading Volume (100M)' : '成交量(亿)',
       min: 0,
       max: 2.5,
       interval: 0.5,
@@ -334,14 +346,14 @@ const option = {
   series: [
 
     {
-      name: '持仓量',
+      name: isEnglish ? 'Open Interest' : '持仓量',
       type: 'bar',
       data: [
         45.12,45.3,45.14,45.31,45.12,45.33,45.42,45.39,45.62,45.31,45.12,45.32,45.92,45.73,45.82,45.3,45.67,45.93
       ]
     },
     {
-      name: '成交量',
+      name: isEnglish ? 'Trading Volume' : '成交量',
       type: 'line',
       yAxisIndex: 1,
       data: [0.4,0.5,0.6,0.7,0.8,0.9,1.0,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2.0,2.1]
@@ -366,7 +378,8 @@ myChart.setOption(option);
     renderChat5()
     renderChat6()
 
-  },[])
+    return () => charts.forEach((chart) => chart.dispose())
+  },[isEnglish])
 
 
 
@@ -382,11 +395,11 @@ myChart.setOption(option);
            <Row>
             <Col span={8}>
             <div className='chartDom'>
-               <h6>BTC多账户比 <Tag color="volcano">合约</Tag></h6>
+               <h6>{isEnglish ? 'BTC Long/Short Ratio Across Accounts ' : 'BTC多账户比 '}<Tag color="volcano">{isEnglish ? 'Futures' : '合约'}</Tag></h6>
                <div className='searchBox'>
-                <Tag>5分钟</Tag>
-                <Tag>1小时</Tag>
-                <Tag>1天</Tag>
+                <Tag>{isEnglish ? '5 min' : '5分钟'}</Tag>
+                <Tag>{isEnglish ? '1 hour' : '1小时'}</Tag>
+                <Tag>{isEnglish ? '1 day' : '1天'}</Tag>
                </div>
                <div id='chart1' className='chartBox'>
                  
@@ -395,32 +408,32 @@ myChart.setOption(option);
             </Col>
             <Col span={8}>
             <div className='chartDom'>
-              <h6>BTC杠杆多空比 <Tag color="geekblue">现货</Tag></h6>
+              <h6>{isEnglish ? 'BTC Leverage Long/Short Ratio ' : 'BTC杠杆多空比 '}<Tag color="geekblue">{isEnglish ? 'Spot' : '现货'}</Tag></h6>
               <div className='searchBox'>
-                <Tag>5分钟</Tag>
-                <Tag>1小时</Tag>
-                <Tag>1天</Tag>
+                <Tag>{isEnglish ? '5 min' : '5分钟'}</Tag>
+                <Tag>{isEnglish ? '1 hour' : '1小时'}</Tag>
+                <Tag>{isEnglish ? '1 day' : '1天'}</Tag>
                </div>
                <div id='chart2' className='chartBox'></div>
             </div>
             </Col>
             <Col span={8}>
             <div className='chartDom'>
-              <h6>USDT & USDC场外溢价 <Tag color="geekblue">现货</Tag></h6>
+              <h6>{isEnglish ? 'USDT & USDC OTC Premium ' : 'USDT & USDC场外溢价 '}<Tag color="geekblue">{isEnglish ? 'Spot' : '现货'}</Tag></h6>
                             <div className='searchBox'>
-                <Tag>5分钟</Tag>
-                <Tag>1小时</Tag>
-                <Tag>1天</Tag>
+                <Tag>{isEnglish ? '5 min' : '5分钟'}</Tag>
+                <Tag>{isEnglish ? '1 hour' : '1小时'}</Tag>
+                <Tag>{isEnglish ? '1 day' : '1天'}</Tag>
                </div>
                <div id='chart3' className='chartBox'></div>
             </div>
             </Col>
             <Col span={8}>
             <div className='chartDom'>
-              <h6>看涨/看跌主动买卖量<Tag color="volcano">期权</Tag></h6>
+              <h6>{isEnglish ? 'Active Call/Put Buy and Sell Volume ' : '看涨/看跌主动买卖量'}<Tag color="volcano">{isEnglish ? 'Options' : '期权'}</Tag></h6>
              <div className='searchBox'>
-                <Tag>8小时</Tag>
-                <Tag>1天</Tag>
+                <Tag>{isEnglish ? '8 hours' : '8小时'}</Tag>
+                <Tag>{isEnglish ? '1 day' : '1天'}</Tag>
                </div>
                <div id='chart4' className='chartBox'></div>
             </div>
@@ -428,7 +441,7 @@ myChart.setOption(option);
             
                         <Col span={8}>
             <div className='chartDom'>
-              <h6>订单成交热力图<Tag color="geekblue">期权</Tag></h6>
+              <h6>{isEnglish ? 'Order Execution Heatmap' : '订单成交热力图'}<Tag color="geekblue">{isEnglish ? 'Options' : '期权'}</Tag></h6>
              <div className='searchBox'>
                </div>
                <div id='chart5' className='chartBox'></div>
@@ -437,11 +450,11 @@ myChart.setOption(option);
 
                 <Col span={8}>
             <div className='chartDom'>
-              <h6>BTC合约持仓量及成交量<Tag color="geekblue">期权</Tag></h6>
+              <h6>{isEnglish ? 'BTC Futures Open Interest and Trading Volume' : 'BTC合约持仓量及成交量'}<Tag color="geekblue">{isEnglish ? 'Futures' : '合约'}</Tag></h6>
              <div className='searchBox'>
-                <Tag>5分钟</Tag>
-                <Tag>1小时</Tag>
-                <Tag>1天</Tag>
+                <Tag>{isEnglish ? '5 min' : '5分钟'}</Tag>
+                <Tag>{isEnglish ? '1 hour' : '1小时'}</Tag>
+                <Tag>{isEnglish ? '1 day' : '1天'}</Tag>
                </div>
                <div id='chart6' className='chartBox'></div>
             </div>

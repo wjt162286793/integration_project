@@ -1,20 +1,29 @@
 
 
 <template>
+  <el-config-provider :locale="elementLocale">
     <div v-if="checkingSession" class="session-loading">正在验证统一登录状态...</div>
     <LoginPage v-else-if="!isAuthenticated" @authenticated="isAuthenticated = true" />
     <ChatCom v-else />
+  </el-config-provider>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ElConfigProvider, ElMessage } from 'element-plus'
+import en from 'element-plus/es/locale/lang/en'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { defineAsyncComponent } from 'vue'
 const ChatCom = defineAsyncComponent(() => import('@/pages/chatCom.vue'))
 import LoginPage from '@/pages/Login.vue'
 import { getUserInfoApi } from '@/api/auth'
 import { clearAuthToken, getAuthToken } from '../../shared/auth-runtime'
+import { getUiPreferences, subscribeUiPreferences } from '../../shared/ui-runtime'
 
+const preferences = ref(getUiPreferences())
+const elementLocale = computed(() => preferences.value.locale === 'en-US' ? en : zhCn)
+const unsubscribe = subscribeUiPreferences((next) => { preferences.value = next })
+onBeforeUnmount(unsubscribe)
 const checkingSession = ref(true)
 const isAuthenticated = ref(false)
 

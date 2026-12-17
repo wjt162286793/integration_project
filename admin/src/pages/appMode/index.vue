@@ -3,15 +3,15 @@
   <div class="monaco-editor-container">
     <div class="controls">
       <div class="theme-switcher">
-        <label for="theme-select">选择主题: </label>
+        <label for="theme-select">{{ isEnglish ? 'Theme: ' : '选择主题: ' }}</label>
         <select id="theme-select" v-model="currentTheme" @change="switchTheme">
-          <option value="vs">浅色主题</option>
-          <option value="vs-dark">深色主题</option>
-          <option value="hc-black">高对比度黑色主题</option>
+          <option value="vs">{{ isEnglish ? 'Light Theme' : '浅色主题' }}</option>
+          <option value="vs-dark">{{ isEnglish ? 'Dark Theme' : '深色主题' }}</option>
+          <option value="hc-black">{{ isEnglish ? 'High Contrast Dark Theme' : '高对比度黑色主题' }}</option>
         </select>
       </div>
       <div class="language-switcher">
-        <label for="language-select">选择语言: </label>
+        <label for="language-select">{{ isEnglish ? 'Language: ' : '选择语言: ' }}</label>
         <select id="language-select" v-model="currentLanguage" @change="switchLanguage">
           <option value="javascript">JavaScript</option>
           <option value="typescript">TypeScript</option>
@@ -26,8 +26,10 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import * as monaco from 'monaco-editor'
+import { getUiPreferences, subscribeUiPreferences } from '../../../../shared/ui-runtime'
+import type { UiLocale } from '../../../../shared/ui-runtime'
 
 declare global {
   interface Window {
@@ -39,21 +41,36 @@ const editorContainer = ref<HTMLDivElement | null>(null)
 let editor: monaco.editor.IStandaloneCodeEditor | null = null
 const currentTheme = ref<string>('vs-dark')
 const currentLanguage = ref<string>('javascript')
+const locale = ref(getUiPreferences().locale)
+const isEnglish = computed(() => locale.value === 'en-US')
 
-// 每种语言的示例代码
-const languageExamples = {
-  javascript: '// JavaScript示例代码\nfunction greet(name) {\n  console.log(`Hello, ${name}!`);\n}\n\ngreet("World");',
-  typescript: '// TypeScript示例代码\nfunction greet(name: string): void {\n  console.log(`Hello, ${name}!`);\n}\n\ngreet("World");',
-  python: '# Python示例代码\ndef greet(name):\n    print(f"Hello, {name}!")\n\n\ngreet("World")',
-  html: '<!-- HTML示例代码 -->\n<!DOCTYPE html>\n<html>\n<head>\n    <title>示例</title>\n</head>\n<body>\n    <h1>Hello, World!</h1>\n</body>\n</html>',
-  css: '/* CSS示例代码 */\nbody {\n    font-family: Arial, sans-serif;\n    background-color: #f0f0f0;\n}\n\nh1 {\n    color: #333;\n}'
+const createLanguageExamples = (currentLocale: UiLocale) => {
+  const sample = currentLocale === 'en-US' ? 'sample' : '示例代码'
+  const htmlTitle = currentLocale === 'en-US' ? 'Sample' : '示例'
+  return {
+    javascript: `// JavaScript ${sample}\nfunction greet(name) {\n  console.log(\`Hello, \${name}!\`);\n}\n\ngreet("World");`,
+    typescript: `// TypeScript ${sample}\nfunction greet(name: string): void {\n  console.log(\`Hello, \${name}!\`);\n}\n\ngreet("World");`,
+    python: `# Python ${sample}\ndef greet(name):\n    print(f"Hello, {name}!")\n\n\ngreet("World")`,
+    html: `<!-- HTML ${sample} -->\n<!DOCTYPE html>\n<html>\n<head>\n    <title>${htmlTitle}</title>\n</head>\n<body>\n    <h1>Hello, World!</h1>\n</body>\n</html>`,
+    css: `/* CSS ${sample} */\nbody {\n    font-family: Arial, sans-serif;\n    background-color: #f0f0f0;\n}\n\nh1 {\n    color: #333;\n}`
+  }
 }
+const languageExamples = ref(createLanguageExamples(locale.value))
+const unsubscribe = subscribeUiPreferences((preferences) => {
+  const previousSample = languageExamples.value[currentLanguage.value as keyof typeof languageExamples.value]
+  const currentValue = editor?.getValue()
+  locale.value = preferences.locale
+  languageExamples.value = createLanguageExamples(preferences.locale)
+  if (editor && currentValue === previousSample) {
+    editor.setValue(languageExamples.value[currentLanguage.value as keyof typeof languageExamples.value])
+  }
+})
 
 onMounted(() => {
   if (editorContainer.value) {
     // 初始化编辑器
     editor = monaco.editor.create(editorContainer.value, {
-      value: languageExamples[currentLanguage.value as keyof typeof languageExamples],
+      value: languageExamples.value[currentLanguage.value as keyof typeof languageExamples.value],
       language: currentLanguage.value,
       theme: currentTheme.value,
       automaticLayout: true,
@@ -89,12 +106,13 @@ const switchLanguage = () => {
       // 设置新的语言
       monaco.editor.setModelLanguage(model, currentLanguage.value)
       // 更新示例代码
-      editor.setValue(languageExamples[currentLanguage.value as keyof typeof languageExamples])
+      editor.setValue(languageExamples.value[currentLanguage.value as keyof typeof languageExamples.value])
     }
   }
 }
 
 onUnmounted(() => {
+  unsubscribe()
   if (editor) {
     editor.dispose()
     editor = null
