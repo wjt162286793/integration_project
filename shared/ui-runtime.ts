@@ -1,5 +1,5 @@
-import { clearAuthToken, getAuthToken, setAuthToken } from './auth-runtime'
-import type { AuthBridge } from './auth-runtime'
+import { clearAuthToken, getAuthToken, setAuthToken } from './auth-runtime.ts'
+import type { AuthBridge } from './auth-runtime.ts'
 
 export type UiLocale = 'zh-CN' | 'en-US'
 export type UiTheme = 'ocean' | 'jade' | 'violet'

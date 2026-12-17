@@ -1,4 +1,4 @@
-import { getUiPreferences } from '../../../../shared/ui-runtime'
+import { getUiPreferences } from '../../../../shared/ui-runtime.ts'
 
 interface UploadResponse {
   code: number
